@@ -4,13 +4,12 @@ Aplicación privada para un concurso anual de jerséis navideños feos. MVP para
 
 ## Estado
 
-Fase 1 completándose: base del proyecto, entorno local y estructura inicial.
+Base técnica de la Fase 1 implementada. Autenticación, votación y resultados aún no están implementados; las pruebas de Firebase quedan a cargo de la propietaria.
 
 ## Requisitos
 
 - Node.js 20 para compatibilidad con Functions y CI.
 - npm.
-- Java 21 para ejecutar los emuladores Firebase en pruebas de reglas.
 
 ## Desarrollo
 
@@ -19,7 +18,7 @@ npm install
 npm run dev
 ```
 
-Copiar `.env.example` a `.env.local` y completar únicamente valores públicos de Firebase antes de conectar emuladores o proyectos reales.
+Copiar `.env.example` a `.env.local` y completar únicamente valores públicos de Firebase antes de conectar la aplicación al proyecto autorizado.
 
 ## Comandos
 
@@ -27,20 +26,22 @@ Copiar `.env.example` a `.env.local` y completar únicamente valores públicos d
 npm run lint
 npm run typecheck
 npm test
-npm run test:rules
 npm run build
 npm run functions:build
-npm run emulators
 npm run format:check
 ```
 
-Los emuladores usan puerto 9099 para Auth, 5002 para Functions, 8080 para Firestore, 9199 para Storage y 4000 para UI. Firestore y Functions están configurados para `europe-southwest1`.
+No se ejecutarán emuladores; la propietaria realizará las pruebas manualmente.
 
 ## Firebase
 
-El proyecto Firebase comunicado por el propietario es `concursonavidad`. Firestore está inicializado en `(default)`, Standard, Madrid (`europe-southwest1`) y modo Production. Este repositorio aún no está vinculado al proyecto ni se ha desplegado. No se activará facturación ni se crearán otros recursos sin autorización expresa.
+El único proyecto de producción es `concursonavidad`, con plan Spark. Firestore está inicializado en `(default)`, Standard, Madrid (`europe-southwest1`) y modo Production. Este repositorio aún no está vinculado al proyecto ni se ha desplegado. No se activará Blaze.
 
-Las reglas de Firestore y Storage actuales deniegan lecturas y escrituras por defecto. Las mutaciones de negocio se implementarán mediante Functions en fases posteriores.
+Cloud Storage for Firebase y Cloud Functions requieren Blaze. No se habilitará Blaze ni se desplegarán Functions. La subida de fotos está aplazada y se mostrarán placeholders; las URL manuales son una propuesta no confirmada. No se escribirán datos de prueba ni se ejecutarán pruebas destructivas contra producción.
+
+Decisión aprobada para votos y resultados en Spark: durante `voting`, cada participante solo accede a su papeleta; cuando el concurso está `closed`, el cliente del administrador puede leerlas para calcular los resultados. Al pulsar «Ver resultados», publica agregados visibles para todos y la fase queda en `results`, sin posibilidad de reabrir. Firestore Rules puede restringir quién lee y publica, pero no verificar que el cálculo del cliente sea correcto; se acepta esta limitación.
+
+`firestore.rules` contiene reglas locales para miembros, papeletas, progreso, cierre/reapertura y publicación. No están validadas ni desplegadas: las reglas de Firestore en producción siguen denegando todo. Storage también permanece denegado y sin uso.
 
 La autenticación prevista usa Email/Password de Firebase Auth. El propietario creará manualmente las cuentas; la aplicación no tendrá registro público.
 
@@ -51,6 +52,6 @@ La autenticación prevista usa Email/Password de Firebase Auth. El propietario c
 - `src/features`: módulos funcionales por fase.
 - `src/services`: integración con Firebase.
 - `src/schemas`, `src/types`, `src/utils`: dominio y validaciones.
-- `functions/src`: operaciones privilegiadas por módulo.
+- `functions/src`: scaffold sin operaciones implementadas ni desplegadas; Cloud Functions requiere Blaze.
 - `tests`: pruebas unitarias y de reglas.
 - `skills/unslop-ui.md`: guía para pulir el texto y la decoración de la interfaz.

@@ -14,63 +14,71 @@ Las decisiones completadas se marcan a continuación; la implementación sigue p
 
 ## Fase 1 — Base del proyecto (P0)
 
-- [ ] D04b Confirmar disponibilidad de Storage para `concursonavidad`, decidir si habrá proyectos dev/prod separados y autorizar Blaze solo si se requiere.
+- [x] D04b Confirmar un único proyecto de producción (`concursonavidad`) y plan Spark, sin Blaze.
 
 - [x] I01 Inicializar Git, React, TypeScript, Vite y npm; fijar versiones y lockfile.
 - [x] I02 Configurar Tailwind, React Router, ESLint, Prettier, Zod y Vitest/RTL.
 - [x] I03 Crear layout responsive, navegación, componentes de carga/error y rutas.
 - [x] I04 Inicializar Firebase CLI, Functions TypeScript, Firestore, Auth y Storage.
-- [ ] I05 Validar manualmente las reglas restrictivas de Firestore y Storage con datos ficticios; las pruebas de Emulator Suite quedan aplazadas.
+- [ ] I05 Revisar y validar manualmente `firestore.rules`; no desplegar hasta entonces y mantener las reglas de producción deny-by-default.
 - [x] I06 Crear .env.example, .gitignore y scripts dev, emulators, lint, typecheck, test, test:rules, build.
 - [ ] I07 Configurar CI para lint, tipos, tests y build.
 
 **Salida:** aplicación vacía navegable y entorno local reproducible.
 
-Las pruebas con Emulator Suite no se ejecutarán automáticamente. I05 seguirá pendiente hasta que la propietaria complete la validación manual.
+La propietaria realizará las pruebas manualmente más adelante. No ejecutar pruebas destructivas ni escribir datos ficticios en el proyecto de producción.
 
 ## Fase 2 — Autenticación (P0)
 
+- [x] A00 Decidir arquitectura para Spark: el cliente admin calcula resultados tras el cierre; puede leer papeletas solo durante `closed`, y el resultado publicado no se verifica en servidor.
 - [ ] A01 Definir tipos y schemas de usuario y miembro.
 - [ ] A02 Habilitar Email/Password en Firebase Auth y crear manualmente las siete cuentas, incluida la de Juli.
 - [ ] A03 Configurar acceso sin autorregistro y evitar almacenar o registrar contraseñas fuera de Firebase Auth.
 - [ ] A04 Integrar el inicio y cierre de sesión con Firebase Auth; no crear funciones de autenticación propias.
 - [ ] A05 Implementar formulario de email y contraseña, AuthContext, sesión y logout.
-- [ ] A06 Proteger rutas y verificar membresía y roles en servidor y reglas.
+- [ ] A06 Proteger rutas y verificar membresía y roles con Firestore Security Rules; no hay backend de servidor.
 - [ ] A07 Probar credenciales inválidas, cuenta inactiva, acceso ajeno y escalada de privilegios.
+- [x] A08 Confirmar cálculo client-side por admin, lectura de todas las papeletas solo durante `closed`, publicación inmediata y fase `results` final; aceptar que Rules no verifican la suma.
 
 **Salida:** solo las cuentas autorizadas acceden; AUTH-01 a AUTH-03 verificados.
 
 ## Fase 3 — Concurso y fotos (P0)
 
+**Aplazada por decisión del propietario:** no implementar carga de fotos; mostrar placeholders. Las URL manuales son una propuesta no aprobada. Cloud Storage for Firebase requiere Blaze.
+
 - [ ] P01 Definir schemas de concurso y candidatura, crear edición semilla y estados.
 - [ ] P02 Crear Home con estado y participación propia.
-- [ ] P03 Implementar compresión cliente, vista previa, selector y validación de archivo.
-- [ ] P04 Configurar área temporal de Storage y reglas de acceso privado.
-- [ ] P05 Implementar setPhoto con verificación real de imagen, versiones inmutables y transacción de finalización.
-- [ ] P06 Implementar sustitución, borrado, confirmEntry y limpieza de huérfanos.
-- [ ] P07 Crear galería y ampliación mediante lectura autenticada; liberar URLs de objeto.
+- [ ] P03 (aplazado) Implementar compresión cliente, vista previa, selector y validación de archivo.
+- [ ] P04 (aplazado) Confirmar si se usarán URL manuales y definir cómo proteger su privacidad; no implementar hasta aprobación.
+- [ ] P05 (aplazado) Implementar almacenamiento de fotos; requiere resolver plan/proveedor y validación segura.
+- [ ] P06 (aplazado) Implementar sustitución, borrado y confirmación de candidatura cuando se apruebe una fuente de fotos.
+- [ ] P07 (aplazado) Crear galería con fotos cuando se apruebe una fuente de imágenes.
 - [ ] P08 Implementar apertura de votación con candidaturas congeladas y elegibilidad validada.
-- [ ] P09 Probar dos slots, imágenes inválidas, tercera foto, acceso ajeno y carrera con apertura.
+- [ ] P09 (aplazado) Probar slots, imágenes, acceso ajeno y carrera con apertura cuando se implemente el manejo de fotos.
 
-**Salida:** cada usuario puede confirmar hasta dos fotos privadas; PHOTO-01 a PHOTO-05 verificados.
+**Salida:** concurso y candidaturas listos para una fuente de fotos aprobada. No se habilita participación con imágenes hasta resolver esa decisión.
 
 ## Fase 4 — Votos (P0)
+
+**Arquitectura aprobada:** acceso a papeletas de terceros limitado al administrador y al estado `closed`; el cálculo no tiene verificación de servidor.
 
 - [ ] V01 Definir Ballot, VotingStrategy y schema de ranking.
 - [ ] V02 Implementar validación de 5/3/1 exactos, destinos distintos y elegibles, sin autovoto.
 - [ ] V03 Crear formulario, revisión, confirmación y edición de papeleta propia.
-- [ ] V04 Implementar submitBallot transaccional con UID autenticado y progreso separado.
-- [ ] V05 Restringir lecturas de votos al propietario y progreso al administrador/propietario.
+- [ ] V04 Crear o sobrescribir la papeleta propia mientras `voting` esté abierto; cada envío sustituye el documento anterior y actualiza el progreso de forma atómica.
+- [ ] V05 Restringir lecturas: propia durante `voting`; todas solo para admin en `closed`; denegar votos ajenos a otros miembros.
 - [ ] V06 Probar voto duplicado, modificación concurrente, destinatario inválido, voto ajeno y cierre simultáneo.
 
-**Salida:** VOTE-01 a VOTE-04 verificados; papeletas privadas.
+**Salida:** VOTE-01 a VOTE-04 verificados; las papeletas no se muestran individualmente, aunque el cliente admin puede leerlas durante `closed`.
 
 ## Fase 5 — Administración (P0)
 
+Las transiciones y publicación se harán desde el cliente autenticado y se limitarán mediante Security Rules. La propietaria revisará manualmente las reglas; no habilitar Blaze.
+
 - [ ] M01 Crear panel protegido; mostrar inscritos y votantes sin revelar votos.
-- [ ] M02 Implementar transiciones válidas en advanceContest y avisos de votos pendientes.
-- [ ] M03 Implementar moderación de fotos únicamente antes de la votación.
-- [ ] M04 Implementar cierre idempotente y comprobar carreras con submitBallot.
+- [ ] M02 Implementar transiciones válidas con transacciones Firestore: `voting` ↔ `closed` antes de publicar; `results` es final. Mostrar aviso de votos pendientes.
+- [ ] M03 (aplazado) Moderación de fotos; no implementar mientras la carga de fotos siga aplazada.
+- [ ] M04 Implementar cierre idempotente y comprobar carreras con escrituras de papeletas.
 - [ ] M05 Implementar createContest y membresía independiente de cada edición.
 - [ ] M06 Probar rol, transiciones inválidas y aislamiento entre ediciones.
 
@@ -78,23 +86,25 @@ Las pruebas con Emulator Suite no se ejecutarán automáticamente. I05 seguirá 
 
 ## Fase 6 — Resultados (P0)
 
+El administrador agregará papeletas desde el cliente tras cerrar. Se acepta que las reglas no pueden verificar la exactitud del cálculo.
+
 - [ ] R01 Implementar agregación pura, desempate y ranking compartido.
 - [ ] R02 Probar 63 puntos con siete votantes, 30 máximo individual, cero votos, empates y papeletas incompletas.
-- [ ] R03 Implementar computeResults privado e idempotente solo en closed.
-- [ ] R04 Implementar publishResults transaccional y reglas de lectura tras results.
+- [ ] R03 Leer papeletas en el cliente admin solo en `closed` y ejecutar la agregación en memoria.
+- [ ] R04 Publicar agregados y cambiar a `results` en una transacción que confirme que la fase sigue en `closed`; autorizar lectura de agregados a todos solo en `results`.
 - [ ] R05 Crear clasificación, podio adaptable a empates y fotos ganadoras.
-- [ ] R06 Probar ocultación previa y recuento esperado con datos ficticios.
+- [ ] R06 Probar con fixtures locales la ocultación previa, publicación y recuento esperado; no introducir datos de prueba en producción.
 
 **Salida:** RESULT-01 a RESULT-03 verificados.
 
 ## Fase 7 — Revisión y despliegue (P0)
 
-- [ ] S01 Revisar reglas deny-by-default, funciones privilegiadas y secretos; la propietaria realizará las pruebas manualmente.
+- [ ] S01 Revisar reglas deny-by-default, permisos del cliente admin y secretos; la propietaria realizará las pruebas manualmente.
 - [ ] S02 Probar las siete cuentas de principio a fin, móvil, errores de red y accesibilidad.
 - [ ] S03 Revisar abuso de login, archivos temporales, costes, cuotas y alertas.
-- [ ] S04 Crear configuración producción y desplegar reglas, índices y Functions.
-- [ ] S05 Configurar Vercel, variables públicas, rutas SPA y dominios; desactivar emuladores.
-- [ ] S06 Ejecutar prueba completa en producción con datos ficticios; no usar fotos personales todavía.
+- [ ] S04 Desplegar Rules e índices solo tras la revisión manual; no desplegar Functions ni habilitar Blaze.
+- [ ] S05 Configurar Vercel, variables públicas, rutas SPA y dominios; no depender de emuladores.
+- [ ] S06 Completar la validación manual bajo control de la propietaria; no introducir datos ficticios ni ejecutar pruebas destructivas en producción.
 - [ ] S07 Crear cuentas reales en Firebase Auth, comunicar accesos por canal privado, crear edición real y actualizar README.
 
 **Salida:** edición de prueba exitosa, checks verdes y aplicación preparada para concurso real.
@@ -127,6 +137,7 @@ La estimación contempla autenticación Firebase, tratamiento privado de imágen
 - Nombre: Concursazo navideño. Tema navideño; interfaz en español (propuesta de trabajo).
 - Participantes: Malu, Juli, Marco, Andrea, Elias, Mari, Tomas. UID de Firebase estable; no usar nombres como autorización. Juli es administrador y participante; los demás son participantes.
 - Acceso: email y contraseña con Firebase Auth. El propietario crea manualmente las siete cuentas; no hay autorregistro.
+- Firebase: proyecto único de producción `concursonavidad`, plan Spark; no se autoriza Blaze. Firestore Standard, `(default)`, Madrid (`europe-southwest1`), modo Production y reglas iniciales deny-by-default. Las fotos quedan pendientes de proveedor de almacenamiento.
 - Firebase: ID de proyecto `concursonavidad`. Firestore Standard, base `(default)`, región Madrid (`europe-southwest1`), inicializada en modo Production con reglas deny-by-default.
 - Pueden votar miembros activos sin fotos; solo reciben votos candidaturas confirmadas con al menos una foto. Cierre con votos pendientes permitido, con aviso y confirmación; sin votos no hay ganador.
 - Madrid (`europe-southwest1`) para Firestore y Functions de segunda generación. Verificar Storage antes de aprovisionar. Referencias: https://firebase.google.com/docs/firestore/locations y https://firebase.google.com/docs/functions/locations.

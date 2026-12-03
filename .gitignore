@@ -32,3 +32,4 @@ firestore-debug.log*
 storage-debug.log*
 ui-debug.log*
 functions/lib/
+firestore.rules

@@ -2,6 +2,220 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function activeAccount() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active == true;
+    }
+
+    function activeMember(contestId) {
+      return activeAccount()
+        && exists(/databases/$(database)/documents/contests/$(contestId)/members/$(request.auth.uid))
+        && get(/databases/$(database)/documents/contests/$(contestId)/members/$(request.auth.uid)).data.active == true;
+    }
+
+    function contestAdmin(contestId) {
+      return activeMember(contestId)
+        && get(/databases/$(database)/documents/contests/$(contestId)/members/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function contestHasStatus(contestId, expectedStatus) {
+      return exists(/databases/$(database)/documents/contests/$(contestId))
+        && get(/databases/$(database)/documents/contests/$(contestId)).data.status == expectedStatus;
+    }
+
+    function validCandidate(contestId, candidateUid) {
+      let memberPath = /databases/$(database)/documents/contests/$(contestId)/members/$(candidateUid);
+      let entryPath = /databases/$(database)/documents/contests/$(contestId)/entries/$(candidateUid);
+
+      return candidateUid is string
+        && candidateUid != request.auth.uid
+        && exists(memberPath)
+        && get(memberPath).data.active == true
+        && exists(entryPath)
+        && get(entryPath).data.submitted == true
+        && get(entryPath).data.photos is list
+        && get(entryPath).data.photos.size() >= 1
+        && get(entryPath).data.photos.size() <= 2;
+    }
+
+    function validSelection(selection, contestId, expectedPoints) {
+      return selection is map
+        && selection.keys().hasAll(['targetUserId', 'value'])
+        && selection.keys().hasOnly(['targetUserId', 'value'])
+        && selection.targetUserId is string
+        && selection.value is int
+        && selection.value == expectedPoints
+        && validCandidate(contestId, selection.targetUserId);
+    }
+
+    function hasProgressAfter(contestId, voterUid) {
+      let progressPath = /databases/$(database)/documents/contests/$(contestId)/votingProgress/$(voterUid);
+
+      return existsAfter(progressPath)
+        && getAfter(progressPath).data.keys().hasOnly(['submitted'])
+        && getAfter(progressPath).data.submitted == true;
+    }
+
+    function validBallot(contestId, voterUid) {
+      let selections = request.resource.data.selections;
+
+      return request.resource.data.keys().hasAll(['voterId', 'mode', 'selections', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['voterId', 'mode', 'selections', 'updatedAt'])
+        && request.resource.data.voterId == voterUid
+        && request.resource.data.voterId == request.auth.uid
+        && request.resource.data.mode == 'ranking'
+        && request.resource.data.updatedAt == request.time
+        && selections is list
+        && selections.size() == 3
+        && validSelection(selections[0], contestId, 5)
+        && validSelection(selections[1], contestId, 3)
+        && validSelection(selections[2], contestId, 1)
+        && selections[0].targetUserId != selections[1].targetUserId
+        && selections[0].targetUserId != selections[2].targetUserId
+        && selections[1].targetUserId != selections[2].targetUserId
+        && hasProgressAfter(contestId, voterUid);
+    }
+
+    function validPhaseTransition(contestId) {
+      let currentStatus = resource.data.status;
+      let nextStatus = request.resource.data.status;
+
+      return (currentStatus == 'draft' && nextStatus == 'submission')
+        || (currentStatus == 'submission' && nextStatus == 'voting')
+        || (currentStatus == 'voting' && nextStatus == 'closed')
+        || (currentStatus == 'closed' && nextStatus == 'voting')
+        || (currentStatus == 'closed'
+          && nextStatus == 'results'
+          && existsAfter(/databases/$(database)/documents/contests/$(contestId)/results/final));
+    }
+
+    function validRankingRow(row) {
+      return row is map
+        && row.keys().hasAll(['userId', 'points', 'count5', 'count3', 'count1', 'position'])
+        && row.keys().hasOnly(['userId', 'points', 'count5', 'count3', 'count1', 'position'])
+        && row.userId is string
+        && row.points is int
+        && row.points >= 0
+        && row.points <= 30
+        && row.count5 is int
+        && row.count5 >= 0
+        && row.count5 <= 7
+        && row.count3 is int
+        && row.count3 >= 0
+        && row.count3 <= 7
+        && row.count1 is int
+        && row.count1 >= 0
+        && row.count1 <= 7
+        && row.count5 + row.count3 + row.count1 <= 7
+        && row.points == row.count5 * 5 + row.count3 * 3 + row.count1
+        && row.position is int
+        && row.position >= 1
+        && row.position <= 7;
+    }
+
+    function validRanking(ranking) {
+      return ranking is list
+        && ranking.size() <= 7
+        && (ranking.size() < 1 || validRankingRow(ranking[0]))
+        && (ranking.size() < 2 || validRankingRow(ranking[1]))
+        && (ranking.size() < 3 || validRankingRow(ranking[2]))
+        && (ranking.size() < 4 || validRankingRow(ranking[3]))
+        && (ranking.size() < 5 || validRankingRow(ranking[4]))
+        && (ranking.size() < 6 || validRankingRow(ranking[5]))
+        && (ranking.size() < 7 || validRankingRow(ranking[6]));
+    }
+
+    function validPublishedResults(contestId, resultId) {
+      return resultId == 'final'
+        && contestAdmin(contestId)
+        && contestHasStatus(contestId, 'closed')
+        && request.resource.data.keys().hasAll([
+          'totalBallots',
+          'computedAt',
+          'publishedAt',
+          'votingMode',
+          'ranking',
+        ])
+        && request.resource.data.keys().hasOnly([
+          'totalBallots',
+          'computedAt',
+          'publishedAt',
+          'votingMode',
+          'ranking',
+        ])
+        && request.resource.data.totalBallots is int
+        && request.resource.data.totalBallots >= 0
+        && request.resource.data.totalBallots <= 7
+        && request.resource.data.computedAt == request.time
+        && request.resource.data.publishedAt == request.time
+        && request.resource.data.votingMode == 'ranking'
+        && validRanking(request.resource.data.ranking)
+        && getAfter(/databases/$(database)/documents/contests/$(contestId)).data.status == 'results';
+    }
+
+    match /users/{userId} {
+      allow get: if signedIn() && request.auth.uid == userId;
+    }
+
+    match /contests/{contestId} {
+      allow get: if activeMember(contestId);
+
+      allow update: if contestAdmin(contestId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && request.resource.data.updatedAt == request.time
+        && validPhaseTransition(contestId);
+
+      match /members/{memberUid} {
+        allow get, list: if activeMember(contestId);
+      }
+
+      match /entries/{entryUid} {
+        allow get, list: if activeMember(contestId);
+      }
+
+      match /votes/{voterUid} {
+        allow get: if activeMember(contestId)
+          && ((request.auth.uid == voterUid && contestHasStatus(contestId, 'voting'))
+            || (contestAdmin(contestId) && contestHasStatus(contestId, 'closed')));
+
+        allow list: if contestAdmin(contestId) && contestHasStatus(contestId, 'closed');
+
+        allow create, update: if activeMember(contestId)
+          && request.auth.uid == voterUid
+          && contestHasStatus(contestId, 'voting')
+          && validBallot(contestId, voterUid);
+      }
+
+      match /votingProgress/{voterUid} {
+        allow get: if activeMember(contestId)
+          && ((request.auth.uid == voterUid && contestHasStatus(contestId, 'voting'))
+            || (contestAdmin(contestId)
+              && (contestHasStatus(contestId, 'voting') || contestHasStatus(contestId, 'closed'))));
+
+        allow list: if contestAdmin(contestId)
+          && (contestHasStatus(contestId, 'voting') || contestHasStatus(contestId, 'closed'));
+
+        allow create, update: if activeMember(contestId)
+          && request.auth.uid == voterUid
+          && contestHasStatus(contestId, 'voting')
+          && request.resource.data.keys().hasOnly(['submitted'])
+          && request.resource.data.submitted == true
+          && existsAfter(/databases/$(database)/documents/contests/$(contestId)/votes/$(voterUid))
+          && getAfter(/databases/$(database)/documents/contests/$(contestId)/votes/$(voterUid)).data.voterId == voterUid
+          && getAfter(/databases/$(database)/documents/contests/$(contestId)/votes/$(voterUid)).data.updatedAt == request.time;
+      }
+
+      match /results/{resultId} {
+        allow get, list: if activeMember(contestId) && contestHasStatus(contestId, 'results');
+        allow create: if validPublishedResults(contestId, resultId);
+      }
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

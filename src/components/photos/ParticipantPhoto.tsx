@@ -4,9 +4,15 @@ interface ParticipantPhotoProps {
   src: string | null
   participantName: string
   photoNumber?: number
+  onExpand?: () => void
 }
 
-export function ParticipantPhoto({ src, participantName, photoNumber = 1 }: ParticipantPhotoProps) {
+export function ParticipantPhoto({
+  src,
+  participantName,
+  photoNumber = 1,
+  onExpand,
+}: ParticipantPhotoProps) {
   const [hasLoadError, setHasLoadError] = useState(false)
 
   if (!src || hasLoadError) {
@@ -21,7 +27,7 @@ export function ParticipantPhoto({ src, participantName, photoNumber = 1 }: Part
     )
   }
 
-  return (
+  const image = (
     <img
       src={src}
       alt={`Jersey navideño de ${participantName}, foto ${photoNumber}`}
@@ -29,5 +35,18 @@ export function ParticipantPhoto({ src, participantName, photoNumber = 1 }: Part
       onError={() => setHasLoadError(true)}
       className="aspect-[4/3] w-full rounded-2xl bg-[#f7f3e8] object-contain p-2"
     />
+  )
+
+  return onExpand ? (
+    <button
+      type="button"
+      aria-label={`Ampliar foto ${photoNumber} de ${participantName}`}
+      className="cursor-zoom-in rounded-2xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#173f35]"
+      onClick={onExpand}
+    >
+      {image}
+    </button>
+  ) : (
+    image
   )
 }

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { HomePage } from '../src/pages/HomePage'
@@ -72,6 +72,54 @@ describe('HomePage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Participante siguiente' }))
     expect(screen.getByRole('heading', { name: 'Tú' })).toBeInTheDocument()
+  })
+
+  it('selects the next card on a horizontal drag and exposes only its photo', async () => {
+    getVotingPageDataMock.mockResolvedValue(submissionData)
+    render(<HomePage />)
+
+    const track = await screen.findByRole('list', { name: 'Fotos de participantes' })
+    const photo = screen.getByRole('button', { name: 'Ampliar foto 1 de Tú' })
+    const pointer = { pointerId: 1, isPrimary: true, button: 0 }
+    Object.defineProperty(track, 'setPointerCapture', { value: vi.fn() })
+    fireEvent.pointerDown(photo, { ...pointer, clientX: 180 })
+    fireEvent.pointerMove(photo, { ...pointer, clientX: 100 })
+    fireEvent.lostPointerCapture(photo, pointer)
+    fireEvent.pointerUp(track, { ...pointer, clientX: 100 })
+
+    expect(screen.getByRole('heading', { name: 'Ana' })).toBeVisible()
+    expect(screen.getAllByRole('img')).toHaveLength(1)
+    expect(screen.getByRole('img')).toHaveAttribute('src', '/ana.png')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('opens the selected photo in a dialog and closes it from the dialog button', async () => {
+    getVotingPageDataMock.mockResolvedValue(submissionData)
+    const user = userEvent.setup()
+    const { container } = render(<HomePage />)
+
+    const expand = await screen.findByRole('button', { name: 'Ampliar foto 1 de Tú' })
+    const dialog = container.querySelector('dialog')!
+    Object.defineProperties(dialog, {
+      showModal: {
+        value: () => {
+          dialog.open = true
+        },
+      },
+      close: {
+        value: () => {
+          dialog.open = false
+          fireEvent(dialog, new Event('close'))
+        },
+      },
+    })
+    await user.click(expand)
+
+    expect(screen.getByRole('dialog', { name: 'Foto ampliada' })).toBeVisible()
+    expect(screen.getByRole('dialog').querySelector('img')).toHaveAttribute('src', '/you.png')
+
+    await user.click(screen.getByRole('button', { name: 'Cerrar foto' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('assigns points while browsing and saves only after explicit confirmation', async () => {

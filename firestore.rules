@@ -30,17 +30,14 @@ service cloud.firestore {
 
     function validCandidate(contestId, candidateUid) {
       let memberPath = /databases/$(database)/documents/contests/$(contestId)/members/$(candidateUid);
-      let entryPath = /databases/$(database)/documents/contests/$(contestId)/entries/$(candidateUid);
+      let userPath = /databases/$(database)/documents/users/$(candidateUid);
 
       return candidateUid is string
         && candidateUid != request.auth.uid
         && exists(memberPath)
         && get(memberPath).data.active == true
-        && exists(entryPath)
-        && get(entryPath).data.submitted == true
-        && get(entryPath).data.photos is list
-        && get(entryPath).data.photos.size() >= 1
-        && get(entryPath).data.photos.size() <= 2;
+        && exists(userPath)
+        && get(userPath).data.active == true;
     }
 
     function validSelection(selection, contestId, expectedPoints) {
@@ -171,10 +168,6 @@ service cloud.firestore {
         && validPhaseTransition(contestId);
 
       match /members/{memberUid} {
-        allow get, list: if activeMember(contestId);
-      }
-
-      match /entries/{entryUid} {
         allow get, list: if activeMember(contestId);
       }
 

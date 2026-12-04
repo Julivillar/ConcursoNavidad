@@ -53,13 +53,6 @@ async function seed(status = votingStatus) {
         role: userId === 'admin-1' ? 'admin' : 'participant',
       })
     }
-
-    for (const targetId of ['target-1', 'target-2', 'target-3']) {
-      await setDoc(doc(firestore, `${contestPath}/entries/${targetId}`), {
-        submitted: true,
-        photos: [{ slot: 1, storagePath: `contests/example/${targetId}/1.webp` }],
-      })
-    }
   })
 }
 
@@ -102,7 +95,7 @@ afterAll(async () => {
 })
 
 describe('reglas de papeletas', () => {
-  it('permite enviar y sobrescribir la papeleta propia mientras voting sigue abierto', async () => {
+  it('permite votar por miembros activos sin candidatura en Firestore y editar mientras siga abierto', async () => {
     const firestore = testEnv.authenticatedContext('voter-1').firestore()
     const voteRef = doc(firestore, `${contestPath}/votes/voter-1`)
     const progressRef = doc(firestore, `${contestPath}/votingProgress/voter-1`)
@@ -131,6 +124,21 @@ describe('reglas de papeletas', () => {
     batch.set(
       doc(firestore, `${contestPath}/votes/voter-1`),
       ballot('voter-1', ['voter-1', 'target-2', 'target-3']),
+    )
+    batch.set(doc(firestore, `${contestPath}/votingProgress/voter-1`), { submitted: true })
+
+    await assertFails(batch.commit())
+  })
+
+  it('rechaza votar por una cuenta inactiva', async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'users/target-3'), { active: false })
+    })
+    const firestore = testEnv.authenticatedContext('voter-1').firestore()
+    const batch = writeBatch(firestore)
+    batch.set(
+      doc(firestore, `${contestPath}/votes/voter-1`),
+      ballot('voter-1', ['target-1', 'target-2', 'target-3']),
     )
     batch.set(doc(firestore, `${contestPath}/votingProgress/voter-1`), { submitted: true })
 

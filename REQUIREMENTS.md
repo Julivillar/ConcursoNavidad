@@ -2,22 +2,22 @@
 
 ## 1. Alcance y decisiones
 
-Base: siete usuarios fijos, Firebase y concurso de jerséis feos. Decisiones: acceso con email y contraseña mediante Firebase Auth; el propietario crea manualmente las cuentas, sin registro público; ranking 5/3/1; voto al participante; sin autovoto; resultados ocultos hasta el final; edición de votos hasta cierre; anonimato ante participantes; ediciones anuales. El propietario usa un único proyecto de producción en Spark y no autoriza Blaze. La carga de fotos se aplaza; la interfaz usará placeholders. El uso futuro de URL manuales es una propuesta no confirmada.
+Base: siete usuarios fijos, Firebase y concurso de jerséis feos. Decisiones: acceso con email y contraseña mediante Firebase Auth; el propietario crea manualmente las cuentas, sin registro público; ranking 5/3/1; voto al participante; sin autovoto; resultados ocultos hasta el final; edición de votos hasta cierre; anonimato ante participantes; ediciones anuales. El propietario usa un único proyecto de producción en Spark y no autoriza Blaze. Los usuarios no subirán fotos: la propietaria añadirá manualmente hasta dos imágenes por participante como archivos estáticos del sitio o URLs. Hasta que estén disponibles, se mostrarán placeholders. Se acepta que una imagen pueda abrirse directamente si alguien conoce su URL; el acceso autenticado a la aplicación no vuelve privados esos archivos.
 
-Reglas adoptadas: voto completo obligatorio, desempate por cantidad de votos de 5 y después de 3, empate compartido, galería visible a usuarios autenticados, estados manuales y cierre con menos de siete votantes permitido tras confirmación explícita. Juli es el administrador y también participa con los mismos derechos de voto. No se requieren fechas automáticas. No se implementan estrellas/likes en MVP.
+Reglas adoptadas: voto completo obligatorio, desempate por cantidad de votos de 5 y después de 3, empate compartido, galería visible a usuarios autenticados, estados manuales y cierre con menos de siete votantes permitido tras confirmación explícita. Juli es el administrador y también participa con los mismos derechos de voto. La votación no tiene fecha de cierre automática: permanece abierta hasta que el administrador pulsa el control de cierre. No se implementan estrellas/likes en MVP.
 
 ## 2. Roles y permisos
 
-| Acción                                      | Participante | Administrador               |
-| ------------------------------------------- | ------------ | --------------------------- |
-| Leer galería privada                        | Sí           | Sí                          |
-| Gestionar fotos propias en participación    | Sí           | Sí                          |
-| Votar y editar voto propio durante votación | Sí           | Sí                          |
+| Acción                                      | Participante | Administrador                                        |
+| ------------------------------------------- | ------------ | ---------------------------------------------------- |
+| Ver galería dentro de la aplicación         | Sí           | Sí                                                   |
+| Añadir o cambiar fotos                      | No           | Manualmente en el contenido/configuración web        |
+| Votar y editar voto propio durante votación | Sí           | Sí                                                   |
 | Leer votos ajenos                           | No           | Sí, solo durante `closed` y para calcular resultados |
-| Consultar progreso global de votación       | No           | Sí, solo quién ha votado    |
-| Moderar fotos                               | No           | Sí, antes de abrir votación |
-| Cambiar fases y publicar resultados         | No           | Sí                          |
-| Crear edición                               | No           | Sí                          |
+| Consultar progreso global de votación       | No           | Sí, solo quién ha votado                             |
+| Moderar fotos subidas por usuarios          | No           | No aplica                                            |
+| Cambiar fases y publicar resultados         | No           | Sí                                                   |
+| Crear edición                               | No           | Sí                                                   |
 
 Los operadores con acceso privilegiado al proyecto Firebase podrían acceder a datos internos. El anonimato se define frente a usuarios de la aplicación, no como anonimato criptográfico ante el operador.
 
@@ -26,36 +26,36 @@ Los operadores con acceso privilegiado al proyecto Firebase podrían acceder a d
 `draft -> submission -> voting <-> closed -> results`.
 
 - draft: configuración y alta de miembros.
-- submission: cada usuario puede mantener 0–2 fotos, confirmar participación con al menos una y retirar la confirmación al editar.
-- voting: galería congelada; solo los miembros activos pueden votar; solo candidaturas confirmadas con fotos válidas reciben votos.
+- submission: la propietaria mantiene manualmente 0–2 imágenes por participante; Inicio muestra el carrusel y placeholders si faltan fotos. No hay confirmación de candidatura.
+- voting: la interfaz ofrece como destinatarios miembros activos con fotos configuradas; solo los miembros activos pueden votar. La fase sigue abierta sin límite de tiempo hasta el cierre explícito del administrador.
 - closed: votos congelados; el administrador puede reabrir la votación antes de publicar o calcular resultados desde su cliente.
 - results: el administrador ha pulsado «Ver resultados»; se publican los agregados para todos y la fase queda cerrada definitivamente.
 
-No se permite reabrir después de publicar resultados ni cambiar las reglas después de abrir la votación en el MVP. Antes de publicar, el administrador puede alternar entre `voting` y `closed`; las papeletas existentes se conservan y pueden editarse si se reabre. Crear otra edición para repetir un concurso ya publicado. Para abrir votación se exige que cada votante elegible tenga al menos tres candidaturas distintas de sí mismo disponibles. Los miembros activos pueden votar aunque no hayan presentado candidatura. Para cerrar con votos pendientes, mostrar aviso y requerir confirmación. Si no existen votos, no declarar ganador.
+No se permite reabrir después de publicar resultados ni cambiar las reglas después de abrir la votación en el MVP. Antes de publicar, el administrador puede alternar entre `voting` y `closed`; las papeletas existentes se conservan y pueden editarse si se reabre. Crear otra edición para repetir un concurso ya publicado. Para abrir votación se exige que cada votante elegible tenga al menos tres miembros distintos de sí mismo con fotos configuradas. Los miembros activos pueden votar aunque no tengan fotos. Para cerrar con votos pendientes, mostrar aviso y requerir confirmación. Si no existen votos, no declarar ganador.
 
 ## 4. Requisitos funcionales y aceptación
 
-| ID         | Requisito        | Criterio de aceptación                                                                                                                        |
-| ---------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| AUTH-01    | Acceso privado   | Email y contraseña válidos generan una sesión Firebase; el propietario crea las cuentas y no hay autorregistro.                               |
-| AUTH-02    | Autorización     | Una cuenta deshabilitada o ajena no accede a datos ni operaciones.                                                                            |
-| AUTH-03    | Credenciales     | Firebase Auth gestiona las contraseñas; la aplicación no las guarda ni las registra. Los errores no revelan datos privados de la cuenta.      |
-| PHOTO-01   | Dos fotos máximo | Una tercera foto se rechaza incluso por llamada directa o concurrente.                                                                        |
-| PHOTO-02   | Formato          | JPEG/PNG/WebP de entrada; normalizar a WebP, máximo 1600 px, objetivo 500 KB y máximo almacenado 2 MiB por foto. Rechazar contenido inválido. |
-| PHOTO-03   | Edición          | Propietario puede subir, sustituir y borrar durante submission.                                                                               |
-| PHOTO-04   | Privacidad       | Imágenes privadas, sin URLs de descarga permanentes públicas; lectura autenticada.                                                            |
-| PHOTO-05   | Congelación      | Tras abrir voting no se modifican las fotos oficiales.                                                                                        |
-| VOTE-01    | Papeleta         | Exactamente tres IDs distintos con puntuaciones 5/3/1, sin autovoto, candidaturas válidas.                                                    |
-| VOTE-02    | Unicidad         | Un documento por votante y edición; modificación sustituye la papeleta completa.                                                              |
-| VOTE-03    | Cierre           | Security Rules rechaza escrituras tras cierre incluso con peticiones concurrentes; el administrador puede reabrir antes de publicar.            |
-| VOTE-04    | Privacidad       | Durante `voting`, cada usuario solo lee su papeleta. En `closed`, solo el administrador puede leerlas para agregarlas; la UI no las muestra individualmente. |
-| ADMIN-01   | Fases            | Solo administrador autorizado puede ejecutar transiciones válidas.                                                                            |
-| ADMIN-02   | Progreso         | Lista de candidaturas confirmadas y votantes que han completado la papeleta, sin puntuaciones.                                                |
-| RESULT-01  | Recuento         | El cliente administrador calcula determinísticamente sobre papeletas congeladas; el recuento no se verifica en servidor.                     |
-| RESULT-02  | Publicación      | Al pulsar «Ver resultados», publicar solo agregados para todos y cambiar atómicamente a `results`; antes nadie obtiene el ranking.              |
-| RESULT-03  | Empates          | Orden por puntos, cantidad de 5, cantidad de 3; empate restante comparte puesto.                                                              |
-| EDITION-01 | Ediciones        | Datos separados por contestId; acceso solo a miembros de esa edición.                                                                         |
-| UI-01      | Móvil            | Flujo completo utilizable desde móvil; botones accesibles, estados de carga y error.                                                          |
+| ID         | Requisito         | Criterio de aceptación                                                                                                                                            |
+| ---------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AUTH-01    | Acceso privado    | Email y contraseña válidos generan una sesión Firebase; el propietario crea las cuentas y no hay autorregistro.                                                   |
+| AUTH-02    | Autorización      | Una cuenta deshabilitada o ajena no accede a datos ni operaciones.                                                                                                |
+| AUTH-03    | Credenciales      | Firebase Auth gestiona las contraseñas; la aplicación no las guarda ni las registra. Los errores no revelan datos privados de la cuenta.                          |
+| PHOTO-01   | Dos fotos máximo  | La configuración manual admite como máximo dos imágenes por participante.                                                                                         |
+| PHOTO-02   | Mostrar imágenes  | Se pueden usar archivos estáticos del sitio o URLs de imagen; si falta o falla una imagen, se muestra un placeholder. No se comprimen ni procesan.                |
+| PHOTO-03   | Edición manual    | La propietaria añade, sustituye o retira imágenes en el contenido/configuración del sitio; no existe carga desde la aplicación.                                   |
+| PHOTO-04   | Acceso a imágenes | Se acepta acceso directo público a los archivos o URLs si alguien conoce el enlace; la autenticación protege las páginas y datos de la app, no la imagen por URL. |
+| PHOTO-05   | Congelación       | Tras abrir `voting` no se modifican las imágenes oficiales de esa edición.                                                                                        |
+| VOTE-01    | Papeleta          | Exactamente tres IDs distintos con puntuaciones 5/3/1, sin autovoto; la UI limita destinatarios a miembros activos con fotos configuradas.                        |
+| VOTE-02    | Unicidad          | Un documento por votante y edición; modificación sustituye la papeleta completa.                                                                                  |
+| VOTE-03    | Cierre            | Security Rules rechaza escrituras tras cierre incluso con peticiones concurrentes; el administrador puede reabrir antes de publicar.                              |
+| VOTE-04    | Privacidad        | Durante `voting`, cada usuario solo lee su papeleta. En `closed`, solo el administrador puede leerlas para agregarlas; la UI no las muestra individualmente.      |
+| ADMIN-01   | Fases             | Solo administrador autorizado puede ejecutar transiciones válidas.                                                                                                |
+| ADMIN-02   | Progreso          | Muestra miembros activos y quién ha completado la papeleta, sin puntuaciones.                                                                                     |
+| RESULT-01  | Recuento          | El cliente administrador calcula determinísticamente sobre papeletas congeladas; el recuento no se verifica en servidor.                                          |
+| RESULT-02  | Publicación       | Al pulsar «Ver resultados», publicar solo agregados para todos y cambiar atómicamente a `results`; antes nadie obtiene el ranking.                                |
+| RESULT-03  | Empates           | Orden por puntos, cantidad de 5, cantidad de 3; empate restante comparte puesto.                                                                                  |
+| EDITION-01 | Ediciones         | Datos separados por contestId; acceso solo a miembros de esa edición.                                                                                             |
+| UI-01      | Móvil             | Flujo completo utilizable desde móvil; botones accesibles, estados de carga y error.                                                                              |
 
 ## 5. Votación y cálculo
 
@@ -71,9 +71,8 @@ Todos los IDs de usuario son UID estables de Firebase Auth. Los nombres no se us
 users/{uid}                         # nombre, active; gestión manual por la propietaria
 contests/{contestId}                # name, year, status, votingMode, config
   members/{uid}                     # role, active, displayNameSnapshot
-  entries/{uid}                     # photos (slots), submitted, updatedAt
   votes/{uid}                       # mode, selections, updatedAt; acceso según fase y rol
-  votingProgress/{uid}              # submitted, updatedAt (solo admin/propio)
+  votingProgress/{uid}              # submitted (solo admin/propio)
   results/final                     # agregados calculados por cliente admin y publicados
 ```
 
@@ -93,15 +92,11 @@ Ejemplo de concurso:
 }
 ```
 
-Ejemplo de candidatura:
+Las fotos no se guardan en Firestore. Vite descubre automáticamente hasta dos imágenes compatibles por participante en `src/assets/participants/{name}/` al compilar; las URLs remotas se escriben como cadenas en `src/features/entries/participantPhotos.ts`. Los archivos y URLs pueden ser accesibles públicamente aunque la aplicación requiera autenticación. No hay documentos de candidatura: el carrusel muestra miembros activos y la interfaz solo ofrece como destinatarios de voto a miembros con fotos configuradas.
 
-```json
-{
-  "userId": "u1",
-  "photos": [{ "slot": 1, "storagePath": "contests/2026/u1/1.webp" }],
-  "submitted": true
-}
-```
+Rules no puede comprobar si el proyecto contiene fotos locales. Para votar exige que cada destinatario sea otro usuario activo y miembro activo de la edición; un cliente manipulado podría votar por un miembro activo sin fotos. Esta limitación está aceptada porque la propietaria mantiene manualmente las imágenes oficiales.
+
+Los documentos `votes/{uid}` y `votingProgress/{uid}` se crean automáticamente al confirmar la papeleta; no deben prepararse manualmente en Firestore.
 
 Ejemplo de papeleta (ID del documento: u1):
 
@@ -121,7 +116,7 @@ Usar timestamps del servidor. Resultados: `totalBallots`, `computedAt`, `publish
 
 ## 7. Arquitectura y seguridad
 
-Proyecto Firebase `concursonavidad`, confirmado por el propietario. Firestore está inicializado en Standard, base `(default)`, región Madrid (`europe-southwest1`) y modo Production. Las reglas locales están implementadas para el acceso de concurso y votos, pero no se han validado ni desplegado; las reglas activas en producción siguen denegando todo. El proyecto permanece en Spark y no se autoriza Blaze. Cloud Storage for Firebase y Cloud Functions requieren Blaze; no están disponibles en el plan elegido. La carga de fotos se aplaza. El uso futuro de URL manuales es una propuesta no confirmada. Usar Email/Password de Firebase Auth, sin registro público. El propietario crea manualmente las siete cuentas. No guardar contraseñas en Firestore, logs o Git. App Check como capa adicional tras probarlo; no sustituye autenticación ni autorización.
+Proyecto Firebase `concursonavidad`, confirmado por el propietario. Firestore está inicializado en Standard, base `(default)`, región Madrid (`europe-southwest1`) y modo Production. La propietaria informa que desplegó las reglas; no se han probado aquí todos sus permisos ni se ha confirmado que el archivo local coincida con producción. El proyecto permanece en Spark y no se autoriza Blaze. No se usará Cloud Storage ni Cloud Functions para fotos: la propietaria incorporará manualmente archivos estáticos o URLs de imágenes al sitio, con acceso directo público por URL aceptado. Usar Email/Password de Firebase Auth, sin registro público. El propietario crea manualmente las siete cuentas. No guardar contraseñas en Firestore, logs o Git. App Check como capa adicional tras probarlo; no sustituye autenticación ni autorización.
 
 ### Operaciones sin Cloud Functions
 
@@ -129,23 +124,25 @@ Firestore Security Rules puede comprobar identidad, membresía, campos y estados
 
 Flujo aprobado:
 
-1. Durante `voting`, cada miembro activo puede leer y sustituir únicamente su papeleta. Otros miembros no pueden leerla.
-2. Al pasar a `closed`, se congelan las papeletas. Solo el administrador puede consultar todas para el cálculo; la interfaz no debe mostrar papeletas individuales.
-3. Mientras no se haya publicado, el administrador puede reabrir `voting`; las papeletas se conservan y pueden editarse.
-4. «Ver resultados» calcula en el cliente administrador y publica solo agregados; la transacción comprueba que el concurso sigue `closed` y cambia el estado a `results`. Los agregados pasan a ser visibles para todos y `results` no puede reabrirse.
+1. Durante `voting`, cada miembro activo puede leer y sustituir únicamente su papeleta. Otros miembros no pueden leerla. No hay cierre automático.
+2. Solo el administrador puede cerrar mediante el botón de `/admin`; si quedan participantes sin votar, se advierte y se pide confirmación.
+3. Al pasar a `closed`, se congelan las papeletas. Solo el administrador puede consultar todas para el cálculo; la interfaz no debe mostrar papeletas individuales.
+4. Mientras no se haya publicado, el administrador puede reabrir `voting`; las papeletas se conservan y pueden editarse.
+5. «Ver resultados» calcula en el cliente administrador y publica solo agregados; la transacción comprueba que el concurso sigue `closed` y cambia el estado a `results`. Los agregados pasan a ser visibles para todos y `results` no puede reabrirse.
 
-Las reglas de Firestore en producción siguen denegando todo y deben permanecer así hasta validar y aprobar el archivo local. No desplegar Functions ni habilitar Blaze. Los votos y cambios de fase deben operar de forma atómica; no aceptar rol, UID del actor, puntuaciones finales ni fecha de cierre proporcionados como autoridad por el cliente. La identidad procede de Auth y los roles de documentos de membresía que los clientes no pueden modificar.
+Las reglas locales de Firestore no se han probado con emuladores ni desplegado desde este repositorio; no desplegar cambios sin autorización expresa. No desplegar Functions ni habilitar Blaze. Los votos y cambios de fase deben operar de forma atómica; no aceptar rol, UID del actor, puntuaciones finales ni fecha de cierre proporcionados como autoridad por el cliente. La identidad procede de Auth y los roles de documentos de membresía que los clientes no pueden modificar.
 
-Diseño de fotos aplazado: no implementar subida ni almacenamiento. La interfaz mostrará placeholders. El posible uso de URL manuales aún no está aprobado; antes de implementarlo habrá que decidir privacidad, validación y origen de las imágenes.
+Las reglas locales validan que los destinatarios del voto sean otros usuarios y miembros activos, pero no pueden conocer los assets locales. El sitio filtra los miembros sin fotos configuradas. Un cliente modificado puede intentar votar por un miembro activo sin fotos; esta limitación queda aceptada.
+
+Diseño de fotos aprobado: no implementar carga de usuarios, compresión ni almacenamiento Firebase. La propietaria añadirá archivos estáticos a las carpetas de participantes; Vite los descubrirá al compilar. Se permiten URLs en configuración explícita, con un máximo de dos fuentes por participante. Hasta tener imágenes, mostrar placeholders. Los archivos y URLs pueden ser accesibles públicamente aunque la aplicación requiera autenticación.
 
 Firestore: denegar por defecto, comprobar usuario activo y membresía, y permitir solo lecturas explícitamente autorizadas. Las reglas deberán validar papeletas, fase y transiciones, pero no podrán garantizar que la suma del navegador admin sea correcta. El resultado publicado es visible para todos y no es reabrible.
 
 ## 8. Pantallas
 
 - `/login`: email y contraseña, error genérico, estado de carga; sin registro público.
-- `/`: estado actual, mi candidatura y acción principal.
-- `/gallery`: tarjetas de participantes con una o dos fotos, ampliación accesible.
-- `/vote`: tres selecciones de 5/3/1, revisión, confirmación y edición.
+- `/`: estado actual y carrusel de participantes con una o dos fotos. Durante `voting`, botones separados asignan 5/3/1 puntos; una revisión y confirmación explícitas guardan o sustituyen la papeleta.
+- `/gallery` y `/vote`: redirigen a Inicio; fotos y voto se presentan en una sola página.
 - `/results`: podio adaptable a empates, ranking completo y fotos ganadoras.
 - `/admin`: fases, progreso, moderación previa, recuento y publicación.
 
@@ -162,8 +159,13 @@ MVP listo cuando pasan tests/lint/typecheck/build, la propietaria ha revisado y 
 - Nombre: Concursazo navideño. Tema navideño; interfaz en español (propuesta de trabajo).
 - Participantes: Malu, Juli, Marco, Andrea, Elias, Mari, Tomas. UID de Firebase estable; no usar nombres como autorización. Juli es administrador y participante; los demás son participantes.
 - Acceso: email y contraseña con Firebase Auth. El propietario crea manualmente las siete cuentas; no hay autorregistro.
-- Plan y alcance: un único proyecto de producción `concursonavidad`, Spark y nunca Blaze. Fotos aplazadas; placeholders por ahora. Las URL manuales son una propuesta pendiente.
-- Pueden votar miembros activos sin fotos; solo reciben votos candidaturas confirmadas con al menos una foto. Cierre con votos pendientes permitido, con aviso y confirmación; sin votos no hay ganador.
+- Plan y alcance: un único proyecto de producción `concursonavidad`, Spark y nunca Blaze. Sin carga de fotos por usuarios ni almacenamiento Firebase; la propietaria añadirá manualmente archivos estáticos o URLs (máximo dos por participante). Se acepta que las imágenes sean accesibles por URL; placeholders hasta que estén disponibles.
+- Pueden votar miembros activos sin fotos; solo reciben votos miembros activos con fotos configuradas en la UI. Rules no puede comprobar los assets locales. Cierre con votos pendientes permitido, con aviso y confirmación; sin votos no hay ganador.
 - El administrador puede cerrar y reabrir la votación antes de publicar resultados. Solo durante `closed` puede leer todas las papeletas; otros miembros no pueden leer votos ajenos.
 - Al pulsar «Ver resultados», el cliente administrador suma las papeletas y publica inmediatamente solo agregados para todos. Se acepta que Firestore Rules no pueden verificar ese cálculo; después de publicar, `results` es final y no se puede reabrir.
-- Madrid (`europe-southwest1`) para Firestore y Functions de segunda generación. Verificar Storage antes de aprovisionar. Referencias: https://firebase.google.com/docs/firestore/locations y https://firebase.google.com/docs/functions/locations.
+- Las imágenes de las carpetas se descubren al compilar; Rules no puede comprobar su presencia. La interfaz filtra miembros sin fotos y la propietaria mantiene las imágenes oficiales manualmente.
+- Madrid (`europe-southwest1`) para Firestore y Functions de segunda generación. Referencias: https://firebase.google.com/docs/firestore/locations y https://firebase.google.com/docs/functions/locations.
+
+## Decisiones confirmadas — 04/12/2026
+
+- La votación no tiene duración automática; solo la administradora puede cerrarla desde el control de `/admin`, con aviso y confirmación si faltan votos.

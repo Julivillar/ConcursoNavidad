@@ -1,36 +1,106 @@
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { ErrorState } from '../components/common/ErrorState'
+import { LoadingState } from '../components/common/LoadingState'
 import { PageHeader } from '../components/common/PageHeader'
+import { ParticipantCarousel } from '../components/voting/ParticipantCarousel'
+import { useAuth } from '../features/auth/authContext'
+import { getVotingPageData, type VotingPageData } from '../features/voting/votingData'
+import type { ContestStatus } from '../schemas/contest'
+
+type HomeState =
+  | { requestKey: string; status: 'loading' }
+  | { requestKey: string; status: 'error' }
+  | { requestKey: string; status: 'ready'; data: VotingPageData }
+
+const contestStatusLabels: Record<ContestStatus, string> = {
+  draft: 'Preparación',
+  submission: 'Preparativos',
+  voting: 'Votación abierta',
+  closed: 'Votación cerrada',
+  results: 'Resultados publicados',
+}
 
 export function HomePage() {
+  const { user, profile, member } = useAuth()
+  const [retryCount, setRetryCount] = useState(0)
+  const [state, setState] = useState<HomeState>({ requestKey: '', status: 'loading' })
+  const requestKey = `${user?.uid ?? ''}:${retryCount}`
+
+  useEffect(() => {
+    let active = true
+
+    void Promise.resolve()
+      .then(async () => {
+        if (!user?.uid) {
+          throw new Error('No hay una sesión autenticada.')
+        }
+
+        return getVotingPageData(user.uid)
+      })
+      .then((data) => {
+        if (active) {
+          setState({ requestKey, status: 'ready', data })
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setState({ requestKey, status: 'error' })
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [requestKey, user?.uid])
+
+  const currentState: HomeState =
+    state.requestKey === requestKey ? state : { requestKey, status: 'loading' }
+  const displayName = member?.displayNameSnapshot ?? profile?.name ?? 'participante'
+
   return (
     <>
       <PageHeader
-        title="¡Bienvenidos al Concurso!"
-        description="La edición 2026 está preparando su ambiente navideño."
+        title={`¡Hola, ${displayName}!`}
+        description="Recorre las fotos y reparte tus puntos cuando se abra la votación."
       />
-      <section className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-3xl border border-[#173f35]/10 bg-white p-6 shadow-sm">
-          <p className="text-sm font-semibold uppercase tracking-wide text-[#c94b43]">Estado</p>
-          <h2 className="mt-2 text-2xl font-bold">Base del proyecto</h2>
-          <p className="mt-3 text-[#173f35]/70">
-            La aplicación está lista para comenzar las siguientes fases de desarrollo.
-          </p>
+
+      {currentState.status === 'loading' && <LoadingState label="Cargando el concurso..." />}
+
+      {currentState.status === 'error' && (
+        <div className="space-y-4">
+          <ErrorState message="No se pudo cargar el concurso." />
+          <button
+            type="button"
+            onClick={() => setRetryCount((count) => count + 1)}
+            className="min-h-11 rounded-xl bg-[#173f35] px-4 py-2 font-semibold text-white"
+          >
+            Reintentar
+          </button>
         </div>
-        <div className="rounded-3xl bg-[#173f35] p-6 text-white shadow-sm">
-          <p className="text-sm font-semibold uppercase tracking-wide text-[#ffdca8]">Acciones</p>
-          <div className="mt-4 flex flex-wrap gap-3">
-            <Link
-              to="/gallery"
-              className="rounded-xl bg-white px-4 py-3 font-semibold text-[#173f35]"
-            >
-              Ver galería
-            </Link>
-            <Link to="/login" className="rounded-xl border border-white/30 px-4 py-3 font-semibold">
-              Acceso privado
-            </Link>
+      )}
+
+      {currentState.status === 'ready' &&
+        (currentState.data.contest ? (
+          <div className="space-y-5">
+            <section className="rounded-3xl border border-[#173f35]/10 bg-white p-5 shadow-sm sm:p-6">
+              <h2 className="text-xl font-bold">{currentState.data.contest.name}</h2>
+              <p className="mt-1 text-sm text-[#173f35]/70">
+                Edición {currentState.data.contest.year}
+              </p>
+              <p className="mt-3 font-semibold">
+                {currentState.data.status
+                  ? contestStatusLabels[currentState.data.status]
+                  : 'Edición no disponible'}
+              </p>
+            </section>
+
+            <ParticipantCarousel data={currentState.data} voterId={user?.uid ?? ''} />
           </div>
-        </div>
-      </section>
+        ) : (
+          <div className="rounded-3xl border border-dashed border-[#173f35]/20 bg-white p-8 text-center">
+            No se encontró la edición configurada.
+          </div>
+        ))}
     </>
   )
 }

@@ -43,10 +43,10 @@ Separar UI, acceso a Firebase y lógica de dominio. Compartir schemas/tipos solo
 ## Invariantes de negocio
 
 - Máximo siete miembros por edición y dos fotos oficiales por miembro. Voto al participante, no a la foto. Los usuarios no suben fotos: Vite descubre automáticamente las imágenes compatibles en `src/assets/participants/{name}/`; URLs adicionales se configuran como cadenas. Mostrar placeholders hasta disponer de imágenes. Se acepta que los archivos o URLs puedan abrirse directamente si alguien conoce el enlace.
-- Estados draft, submission, voting, closed, results. `voting` permanece abierta sin fecha límite hasta que el administrador la cierra explícitamente; puede reabrirla antes de publicar y `results` es final. La elegibilidad visual para votar se calcula con membresías activas y fotos configuradas localmente; no existen candidaturas en Firestore.
+- Estados draft, submission, voting, closed, results. `voting` permanece abierta sin fecha límite hasta que el administrador la cierra explícitamente; los resultados publicados se pueden retirar, volviendo a `closed`, y después reabrir la votación. La elegibilidad visual para votar se calcula con membresías activas y fotos configuradas localmente; no existen candidaturas en Firestore.
 - Ranking MVP: papeleta completa 5/3/1, tres destinos diferentes, elegibles, sin autovoto. Un documento por UID/edición. Sustituir papeleta durante voting; rechazar fuera de fase.
 - 9 puntos por votante; 63 si votan siete; máximo individual 30. Empates por count5, count3, después posición compartida. No inventar ganadores.
-- Solo el administrador puede leer todas las papeletas mientras el concurso está closed, para calcular resultados en su cliente; no mostrarlas individualmente en la UI. Los demás usuarios nunca leen papeletas ajenas. Al pulsar «Ver resultados», publicar los agregados para todos; desde entonces el estado results es final.
+- Solo el administrador puede leer todas las papeletas mientras el concurso está closed, para calcular resultados en su cliente; no mostrarlas individualmente en la UI. Los demás usuarios nunca leen papeletas ajenas. Al pulsar «Ver resultados», publicar los agregados para todos. El administrador puede retirar esa publicación mediante una operación atómica que borra `results/final` y vuelve a `closed`; esto no puede borrar información que los participantes ya hayan visto o guardado.
 - No habilitar stars/likes hasta implementar y probar sus estrategias.
 
 ## Seguridad obligatoria

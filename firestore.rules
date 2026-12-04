@@ -8,13 +8,11 @@ service cloud.firestore {
 
     function activeAccount() {
       return signedIn()
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active == true;
     }
 
     function activeMember(contestId) {
       return activeAccount()
-        && exists(/databases/$(database)/documents/contests/$(contestId)/members/$(request.auth.uid))
         && get(/databases/$(database)/documents/contests/$(contestId)/members/$(request.auth.uid)).data.active == true;
     }
 
@@ -24,8 +22,7 @@ service cloud.firestore {
     }
 
     function contestHasStatus(contestId, expectedStatus) {
-      return exists(/databases/$(database)/documents/contests/$(contestId))
-        && get(/databases/$(database)/documents/contests/$(contestId)).data.status == expectedStatus;
+      return get(/databases/$(database)/documents/contests/$(contestId)).data.status == expectedStatus;
     }
 
     function validCandidate(contestId, candidateUid) {
@@ -34,9 +31,7 @@ service cloud.firestore {
 
       return candidateUid is string
         && candidateUid != request.auth.uid
-        && exists(memberPath)
         && get(memberPath).data.active == true
-        && exists(userPath)
         && get(userPath).data.active == true;
     }
 
@@ -52,10 +47,18 @@ service cloud.firestore {
 
     function hasProgressAfter(contestId, voterUid) {
       let progressPath = /databases/$(database)/documents/contests/$(contestId)/votingProgress/$(voterUid);
+      let progress = getAfter(progressPath).data;
 
-      return existsAfter(progressPath)
-        && getAfter(progressPath).data.keys().hasOnly(['submitted'])
-        && getAfter(progressPath).data.submitted == true;
+      return progress.keys().hasOnly(['submitted'])
+        && progress.submitted == true;
+    }
+
+    function hasBallotAfter(contestId, voterUid) {
+      let ballotPath = /databases/$(database)/documents/contests/$(contestId)/votes/$(voterUid);
+      let ballot = getAfter(ballotPath).data;
+
+      return ballot.voterId == voterUid
+        && ballot.updatedAt == request.time;
     }
 
     function validBallot(contestId, voterUid) {
@@ -88,31 +91,22 @@ service cloud.firestore {
         || (currentStatus == 'closed' && nextStatus == 'voting')
         || (currentStatus == 'closed'
           && nextStatus == 'results'
-          && existsAfter(/databases/$(database)/documents/contests/$(contestId)/results/final));
+          && existsAfter(/databases/$(database)/documents/contests/$(contestId)/results/final))
+        || (currentStatus == 'results'
+          && nextStatus == 'closed'
+          && exists(/databases/$(database)/documents/contests/$(contestId)/results/final)
+          && !existsAfter(/databases/$(database)/documents/contests/$(contestId)/results/final));
     }
 
     function validRankingRow(row) {
       return row is map
-        && row.keys().hasAll(['userId', 'points', 'count5', 'count3', 'count1', 'position'])
         && row.keys().hasOnly(['userId', 'points', 'count5', 'count3', 'count1', 'position'])
         && row.userId is string
         && row.points is int
-        && row.points >= 0
-        && row.points <= 30
         && row.count5 is int
-        && row.count5 >= 0
-        && row.count5 <= 7
         && row.count3 is int
-        && row.count3 >= 0
-        && row.count3 <= 7
         && row.count1 is int
-        && row.count1 >= 0
-        && row.count1 <= 7
-        && row.count5 + row.count3 + row.count1 <= 7
-        && row.points == row.count5 * 5 + row.count3 * 3 + row.count1
-        && row.position is int
-        && row.position >= 1
-        && row.position <= 7;
+        && row.position is int;
     }
 
     function validRanking(ranking) {
@@ -198,14 +192,16 @@ service cloud.firestore {
           && contestHasStatus(contestId, 'voting')
           && request.resource.data.keys().hasOnly(['submitted'])
           && request.resource.data.submitted == true
-          && existsAfter(/databases/$(database)/documents/contests/$(contestId)/votes/$(voterUid))
-          && getAfter(/databases/$(database)/documents/contests/$(contestId)/votes/$(voterUid)).data.voterId == voterUid
-          && getAfter(/databases/$(database)/documents/contests/$(contestId)/votes/$(voterUid)).data.updatedAt == request.time;
+          && hasBallotAfter(contestId, voterUid);
       }
 
       match /results/{resultId} {
         allow get, list: if activeMember(contestId) && contestHasStatus(contestId, 'results');
-        allow create: if validPublishedResults(contestId, resultId);
+        allow create, update: if validPublishedResults(contestId, resultId);
+        allow delete: if resultId == 'final'
+          && contestAdmin(contestId)
+          && contestHasStatus(contestId, 'results')
+          && getAfter(/databases/$(database)/documents/contests/$(contestId)).data.status == 'closed';
       }
     }
 

@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { ErrorState } from '../common/ErrorState'
 import { ParticipantPhoto } from '../photos/ParticipantPhoto'
 import { validateRankingSelection } from '../../features/voting/ranking'
@@ -155,24 +154,22 @@ export function ParticipantCarousel({ data, voterId }: ParticipantCarouselProps)
                 (index) => (index + participants.length - 1) % participants.length,
               )
             }
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#173f35]/15 px-3 py-2"
+            className="inline-flex min-h-11 items-center rounded-xl border border-[#173f35]/15 px-3 py-2"
           >
-            <ChevronLeft size={18} aria-hidden="true" />
             Anterior
           </button>
           <button
             type="button"
             aria-label="Participante siguiente"
             onClick={() => setParticipantIndex((index) => (index + 1) % participants.length)}
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#173f35]/15 px-3 py-2"
+            className="inline-flex min-h-11 items-center rounded-xl border border-[#173f35]/15 px-3 py-2"
           >
             Siguiente
-            <ChevronRight size={18} aria-hidden="true" />
           </button>
         </div>
       )}
 
-      {data.status === 'voting' ? (
+      {data.status === 'voting' && (
         <>
           <div className="space-y-3">
             <p className="font-semibold">Asigna puntos a tres personas distintas.</p>
@@ -188,7 +185,7 @@ export function ParticipantCarousel({ data, voterId }: ParticipantCarouselProps)
                     aria-pressed={isSelected}
                     onClick={() => assignPoints(currentParticipant.userId, index)}
                     disabled={currentParticipant.userId === voterId}
-                    className={`min-h-12 rounded-xl border px-2 py-2 font-semibold disabled:opacity-40 ${
+                    className={`min-h-12 rounded-xl border px-2 py-2 font-semibold disabled:bg-[#e2e8e4] disabled:text-[#476159] ${
                       isSelected
                         ? 'border-[#173f35] bg-[#173f35] text-white'
                         : 'border-[#173f35]/20 bg-white'
@@ -242,7 +239,7 @@ export function ParticipantCarousel({ data, voterId }: ParticipantCarouselProps)
                 type="button"
                 onClick={() => void confirmBallot()}
                 disabled={isSaving}
-                className="min-h-11 rounded-xl bg-[#c94b43] px-4 py-2 font-semibold text-white disabled:opacity-50"
+                className="min-h-11 rounded-xl bg-[#a93c35] px-4 py-2 font-semibold text-white disabled:bg-[#e2e8e4] disabled:text-[#476159]"
               >
                 {isSaving
                   ? 'Guardando...'
@@ -256,7 +253,7 @@ export function ParticipantCarousel({ data, voterId }: ParticipantCarouselProps)
               type="button"
               onClick={() => setIsReviewing(true)}
               disabled={validationErrors.length > 0 || isSaving || (hasSubmitted && !hasChanges)}
-              className="min-h-11 rounded-xl bg-[#173f35] px-4 py-2 font-semibold text-white disabled:opacity-50"
+              className="min-h-11 rounded-xl bg-[#173f35] px-4 py-2 font-semibold text-white disabled:bg-[#e2e8e4] disabled:text-[#476159]"
             >
               {hasSubmitted
                 ? hasChanges
@@ -266,16 +263,6 @@ export function ParticipantCarousel({ data, voterId }: ParticipantCarouselProps)
             </button>
           )}
         </>
-      ) : (
-        <p className="text-sm text-[#173f35]/75">
-          {data.status === 'submission'
-            ? 'La votación se abrirá cuando la administradora la inicie.'
-            : data.status === 'closed'
-              ? 'La votación está cerrada.'
-              : data.status === 'results'
-                ? 'Los resultados ya se han publicado.'
-                : 'El concurso aún no está abierto.'}
-        </p>
       )}
     </section>
   )

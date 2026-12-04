@@ -38,7 +38,7 @@ La propietaria realizará las pruebas manualmente más adelante. No ejecutar pru
 - [x] A05 Implementar formulario email/contraseña, AuthContext, sesión persistente y logout.
 - [x] A06 Verificar perfil activo y membresía Firestore antes de permitir rutas; restringir `/admin` al rol `admin`. La propietaria confirmó que su cuenta inicia sesión con los documentos de Firestore configurados.
 - [ ] A07 Probar credenciales inválidas, cuenta inactiva, acceso ajeno y escalada de privilegios. Las cuentas reales ya están creadas; no crear usuarios ni datos ficticios en producción para probar.
-- [x] A08 Confirmar cálculo client-side por admin, lectura de todas las papeletas solo durante `closed`, publicación inmediata y fase `results` final; aceptar que Rules no verifican la suma.
+- [x] A08 Confirmar cálculo client-side por admin, lectura de todas las papeletas solo durante `closed` y publicación de agregados; aceptar que Rules no verifican la suma. La administradora puede retirar la publicación para volver a `closed`.
 
 **Salida:** solo las cuentas autorizadas acceden; AUTH-01 a AUTH-03 verificados.
 
@@ -76,25 +76,24 @@ La propietaria realizará las pruebas manualmente más adelante. No ejecutar pru
 
 Las transiciones y publicación se harán desde el cliente autenticado y se limitarán mediante Security Rules. La propietaria revisará manualmente las reglas; no habilitar Blaze.
 
-- [ ] M01 Crear panel protegido; mostrar inscritos y votantes sin revelar votos.
-- [x] M02 Implementar apertura/cierre/reapertura de votación con transacciones Firestore; `results` es final. Mostrar aviso y pedir confirmación si hay votos pendientes.
+- [x] M01 Mostrar los miembros activos y, durante `voting`/`closed`, quién ha votado sin revelar las papeletas.
+- [x] M02 Implementar inicio de preparativos, apertura/cierre/reapertura de votación con transacciones Firestore. Mostrar aviso y pedir confirmación si hay votos pendientes.
 - [x] M03 No se requiere moderación de fotos subidas por usuarios; la propietaria mantiene las imágenes manualmente.
-- [ ] M04 Implementar cierre idempotente y comprobar carreras con escrituras de papeletas.
-- [ ] M05 Implementar createContest y membresía independiente de cada edición.
-- [ ] M06 Probar rol, transiciones inválidas y aislamiento entre ediciones.
+- [x] M04 Cierre idempotente y transacciones de voto/cierre con lectura del estado; pruebas locales y validación manual de concurrencia completadas.
 
-**Salida:** ADMIN-01, ADMIN-02 y EDITION-01 verificados.
+**Salida:** ADMIN-01 y ADMIN-02 verificados.
 
 ## Fase 6 — Resultados (P0)
 
 El administrador agregará papeletas desde el cliente tras cerrar. Se acepta que las reglas no pueden verificar la exactitud del cálculo.
 
-- [ ] R01 Implementar agregación pura, desempate y ranking compartido.
-- [ ] R02 Probar 63 puntos con siete votantes, 30 máximo individual, cero votos, empates y papeletas incompletas.
-- [ ] R03 Leer papeletas en el cliente admin solo en `closed` y ejecutar la agregación en memoria.
-- [ ] R04 Publicar agregados y cambiar a `results` en una transacción que confirme que la fase sigue en `closed`; autorizar lectura de agregados a todos solo en `results`.
-- [ ] R05 Crear clasificación, podio adaptable a empates y fotos ganadoras.
-- [ ] R06 Probar con fixtures locales la ocultación previa, publicación y recuento esperado; no introducir datos de prueba en producción.
+- [x] R01 Implementar estrategia de ranking con agregación pura, desempate por puntos/count5/count3, posición compartida y miembros con cero puntos; rechazar papeletas inválidas.
+- [x] R02 Probar 63 puntos con siete votantes, máximo individual de 30, cero votos, desempates, posiciones compartidas y rechazo de papeletas incompletas.
+- [x] R03 Leer miembros y papeletas solo durante `closed`, validar autores/documentos y agregar en memoria; Firestore Rules restringe las papeletas al admin en `closed`.
+- [x] R04 Confirmar fase y versión de cierre; publicar agregados y cambiar a `results` atómicamente. Firestore Rules restringe la lectura de resultados a miembros activos en `results`; se añadió prueba de reglas, no ejecutada porque no se iniciaron emuladores.
+- [x] R07 Permitir al administrador retirar la publicación con una transacción que borra `results/final` y vuelve a `closed`; después puede reabrir la votación. Informar que no se revoca información ya vista o guardada. Servicio y UI verificados; la prueba de Rules está añadida, pero queda pendiente ejecutarla con emulador autorizado.
+- [x] R05 Crear clasificación, podio adaptable a empates y fotos ganadoras. La interfaz se verificó con pruebas locales de empate, cero votos y ausencia de publicación.
+- [x] R06 Verificar con fixtures locales que el cliente no consulta agregados antes de `results`, publica en una transacción y lee la clasificación esperada tras publicar. Prueba de servicios con Firestore simulado.
 
 **Salida:** RESULT-01 a RESULT-03 verificados.
 
@@ -146,3 +145,4 @@ La estimación original contemplaba tratamiento privado de imágenes; el alcance
 ## Decisiones confirmadas — 04/12/2026
 
 - La votación no tiene duración automática; solo Juli puede cerrarla desde `/admin`, con aviso y confirmación si quedan miembros sin votar.
+- El alcance se limita a la edición 2026; no se crearán ni gestionarán otras ediciones.

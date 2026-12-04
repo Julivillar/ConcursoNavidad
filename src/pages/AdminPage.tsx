@@ -48,6 +48,21 @@ export function AdminPage() {
   const currentState: AdminPageState =
     state.requestKey === requestKey ? state : { requestKey, status: 'loading' }
 
+  async function handleStartPreparation() {
+    setSaving(true)
+    setActionError(null)
+
+    try {
+      const { startPreparation } = await import('../features/admin/adminContest')
+      await startPreparation()
+      setRetryCount((count) => count + 1)
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'No se pudo iniciar la preparación.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   async function handleOpenVoting() {
     setSaving(true)
     setActionError(null)
@@ -104,9 +119,59 @@ export function AdminPage() {
     }
   }
 
+  async function handlePublishResults() {
+    if (
+      !window.confirm(
+        '¿Publicar los resultados? Después podrás retirar la publicación desde administración.',
+      )
+    ) {
+      return
+    }
+
+    setSaving(true)
+    setActionError(null)
+
+    try {
+      const { publishClosedContestResults } = await import('../features/results/resultsData')
+      await publishClosedContestResults()
+      setRetryCount((count) => count + 1)
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : 'No se pudieron publicar los resultados.',
+      )
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleUndoResultsPublication() {
+    if (
+      !window.confirm(
+        'Se retirará la clasificación publicada y la edición volverá a cerrada. Después podrás reabrir la votación. ¿Continuar?',
+      )
+    ) {
+      return
+    }
+
+    setSaving(true)
+    setActionError(null)
+
+    try {
+      const { undoResultsPublication } = await import('../features/results/resultsData')
+      await undoResultsPublication()
+      setRetryCount((count) => count + 1)
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : 'No se pudo retirar la publicación de resultados.',
+      )
+    } finally {
+      setSaving(false)
+    }
+  }
+
   return (
     <>
-      <PageHeader title="Administración" description="Control de la fase de participación." />
+      <PageHeader title="Administración" />
 
       {currentState.status === 'loading' && <LoadingState label="Cargando administración..." />}
 
@@ -131,9 +196,23 @@ export function AdminPage() {
                 <h2 className="text-xl font-bold">{currentState.overview.contest.name}</h2>
                 <p className="mt-1">Edición {currentState.overview.contest.year}</p>
                 <p className="mt-3 font-semibold">
-                  Estado: {statusLabels[currentState.overview.contest.status]}
+                  {statusLabels[currentState.overview.contest.status]}
                 </p>
               </div>
+
+              {currentState.overview.contest.status === 'draft' && (
+                <div className="space-y-3">
+                  <p>Participantes con fotos: {currentState.overview.eligibleParticipantCount}.</p>
+                  <button
+                    type="button"
+                    onClick={() => void handleStartPreparation()}
+                    disabled={saving}
+                    className="min-h-11 rounded-xl bg-[#173f35] px-4 py-2 font-semibold text-white disabled:bg-[#e2e8e4] disabled:text-[#476159]"
+                  >
+                    {saving ? 'Iniciando...' : 'Iniciar preparativos'}
+                  </button>
+                </div>
+              )}
 
               {currentState.overview.contest.status === 'submission' && (
                 <div className="space-y-3">
@@ -145,7 +224,7 @@ export function AdminPage() {
                     type="button"
                     onClick={() => void handleOpenVoting()}
                     disabled={saving || !currentState.overview.readyToOpen}
-                    className="min-h-11 rounded-xl bg-[#173f35] px-4 py-2 font-semibold text-white disabled:opacity-50"
+                    className="min-h-11 rounded-xl bg-[#173f35] px-4 py-2 font-semibold text-white disabled:bg-[#e2e8e4] disabled:text-[#476159]"
                   >
                     {saving ? 'Abriendo...' : 'Abrir votación'}
                   </button>
@@ -156,14 +235,13 @@ export function AdminPage() {
                 <div className="space-y-3">
                   <p>
                     Votos recibidos: {currentState.overview.submittedVoteCount} de{' '}
-                    {currentState.overview.activeMemberCount}. La votación seguirá abierta hasta que
-                    la cierres.
+                    {currentState.overview.activeMemberCount}.
                   </p>
                   <button
                     type="button"
                     onClick={() => void handleVotingTransition('closed')}
                     disabled={saving}
-                    className="min-h-11 rounded-xl bg-[#c94b43] px-4 py-2 font-semibold text-white disabled:opacity-50"
+                    className="min-h-11 rounded-xl bg-[#a93c35] px-4 py-2 font-semibold text-white disabled:bg-[#e2e8e4] disabled:text-[#476159]"
                   >
                     {saving ? 'Cerrando...' : 'Cerrar votación'}
                   </button>
@@ -173,22 +251,56 @@ export function AdminPage() {
               {currentState.overview.contest.status === 'closed' && (
                 <div className="space-y-3">
                   <p>
-                    Votación cerrada. Votos recibidos: {currentState.overview.submittedVoteCount} de{' '}
+                    Votos recibidos: {currentState.overview.submittedVoteCount} de{' '}
                     {currentState.overview.activeMemberCount}.
                   </p>
                   <button
                     type="button"
                     onClick={() => void handleVotingTransition('voting')}
                     disabled={saving}
-                    className="min-h-11 rounded-xl bg-[#173f35] px-4 py-2 font-semibold text-white disabled:opacity-50"
+                    className="min-h-11 rounded-xl bg-[#173f35] px-4 py-2 font-semibold text-white disabled:bg-[#e2e8e4] disabled:text-[#476159]"
                   >
                     {saving ? 'Reabriendo...' : 'Reabrir votación'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handlePublishResults()}
+                    disabled={saving}
+                    className="min-h-11 rounded-xl bg-[#a93c35] px-4 py-2 font-semibold text-white disabled:bg-[#e2e8e4] disabled:text-[#476159]"
+                  >
+                    {saving ? 'Publicando...' : 'Ver resultados'}
                   </button>
                 </div>
               )}
 
               {currentState.overview.contest.status === 'results' && (
-                <p>Los resultados ya se publicaron. Esta fase es definitiva.</p>
+                <button
+                  type="button"
+                  onClick={() => void handleUndoResultsPublication()}
+                  disabled={saving}
+                  className="min-h-11 rounded-xl bg-[#a93c35] px-4 py-2 font-semibold text-white disabled:bg-[#e2e8e4] disabled:text-[#476159]"
+                >
+                  {saving ? 'Retirando publicación...' : 'Deshacer publicación'}
+                </button>
+              )}
+
+              {currentState.overview.participants.length > 0 && (
+                <section aria-label="Miembros activos" className="space-y-2 border-t pt-4">
+                  <h3 className="font-bold">Miembros activos</h3>
+                  <ul className="divide-y divide-[#173f35]/10">
+                    {currentState.overview.participants.map((participant) => (
+                      <li
+                        key={participant.userId}
+                        className="flex items-center justify-between gap-4 py-2"
+                      >
+                        <span>{participant.displayName}</span>
+                        {participant.hasVoted !== null && (
+                          <span>{participant.hasVoted ? 'Ha votado' : 'Sin votar'}</span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               )}
 
               {actionError && <ErrorState message={actionError} />}

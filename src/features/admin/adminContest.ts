@@ -15,6 +15,7 @@ const VotingProgressSchema = z.object({ submitted: z.literal(true) })
 
 export interface AdminContestOverview {
   contest: { name: string; year: number; status: ContestStatus } | null
+  participants: { userId: string; displayName: string; hasVoted: boolean | null }[]
   eligibleParticipantCount: number
   activeMemberCount: number
   submittedVoteCount: number
@@ -37,6 +38,7 @@ export function parseAdminContestOverview(
   if (contestData === null) {
     return {
       contest: null,
+      participants: [],
       eligibleParticipantCount: 0,
       activeMemberCount: 0,
       submittedVoteCount: 0,
@@ -74,6 +76,7 @@ export function parseAdminContestOverview(
     }),
   )
   const submittedVoteCount = activeMembers.filter((member) => progress.has(member.id)).length
+  const canReadProgress = contest.data.status === 'voting' || contest.data.status === 'closed'
   const readyToOpen =
     activeMembers.length > 0 &&
     activeMembers.every(
@@ -82,6 +85,13 @@ export function parseAdminContestOverview(
 
   return {
     contest: contest.data,
+    participants: activeMembers
+      .map((member) => ({
+        userId: member.id,
+        displayName: member.displayNameSnapshot,
+        hasVoted: canReadProgress ? progress.has(member.id) : null,
+      }))
+      .sort((left, right) => left.displayName.localeCompare(right.displayName, 'es')),
     eligibleParticipantCount: eligibleCandidates.length,
     activeMemberCount: activeMembers.length,
     submittedVoteCount,
@@ -155,9 +165,20 @@ export async function openVoting(): Promise<void> {
   })
 }
 
+export async function startPreparation(): Promise<void> {
+  await transitionContestStatus('draft', 'submission')
+}
+
 export async function changeVotingStatus(
   currentStatus: 'voting' | 'closed',
   nextStatus: 'voting' | 'closed',
+): Promise<void> {
+  await transitionContestStatus(currentStatus, nextStatus)
+}
+
+async function transitionContestStatus(
+  currentStatus: ContestStatus,
+  nextStatus: ContestStatus,
 ): Promise<void> {
   const firestore = await getFirebaseFirestore()
   const contestId = getFirebaseContestId()
@@ -167,7 +188,18 @@ export async function changeVotingStatus(
   await runTransaction(firestore, async (transaction) => {
     const contestSnapshot = await transaction.get(contestRef)
 
-    if (!contestSnapshot.exists() || contestSnapshot.data().status !== currentStatus) {
+    if (!contestSnapshot.exists()) {
+      throw new AdminContestError(
+        'El estado del concurso cambió. Actualiza la página e inténtalo de nuevo.',
+      )
+    }
+
+    const actualStatus = contestSnapshot.data().status
+    if (nextStatus === 'closed' && actualStatus === 'closed') {
+      return
+    }
+
+    if (actualStatus !== currentStatus) {
       throw new AdminContestError(
         'El estado del concurso cambió. Actualiza la página e inténtalo de nuevo.',
       )

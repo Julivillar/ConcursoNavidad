@@ -73,6 +73,17 @@ async function seedExistingBallot(voterId = 'voter-1') {
   })
 }
 
+async function seedPublishedResults() {
+  await seed('results')
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), `${contestPath}/results/final`), {
+      totalBallots: 1,
+      votingMode: 'ranking',
+      ranking: [],
+    })
+  })
+}
+
 beforeAll(async () => {
   testEnv = await initializeTestEnvironment({
     projectId: 'demo-concursazo-navideno-test',
@@ -205,6 +216,41 @@ describe('reglas de papeletas', () => {
     const batch = writeBatch(firestore)
 
     batch.set(doc(firestore, `${contestPath}/results/final`), {
+      totalBallots: 4,
+      computedAt: serverTimestamp(),
+      publishedAt: serverTimestamp(),
+      votingMode: 'ranking',
+      ranking: [
+        { userId: 'target-1', points: 13, count5: 2, count3: 1, count1: 0, position: 1 },
+        { userId: 'target-2', points: 7, count5: 0, count3: 2, count1: 1, position: 2 },
+        { userId: 'target-3', points: 5, count5: 1, count3: 0, count1: 0, position: 3 },
+        { userId: 'target-4', points: 5, count5: 1, count3: 0, count1: 0, position: 3 },
+        { userId: 'target-5', points: 5, count5: 0, count3: 1, count1: 2, position: 5 },
+        { userId: 'target-6', points: 1, count5: 0, count3: 0, count1: 1, position: 6 },
+        { userId: 'target-7', points: 0, count5: 0, count3: 0, count1: 0, position: 7 },
+      ],
+    })
+    batch.update(doc(firestore, contestPath), {
+      status: 'results',
+      updatedAt: serverTimestamp(),
+    })
+
+    await assertSucceeds(batch.commit())
+  })
+
+  it('permite reemplazar resultados existentes al publicar desde closed', async () => {
+    await seed(closedStatus)
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), `${contestPath}/results/final`), {
+        totalBallots: 0,
+        votingMode: 'ranking',
+        ranking: [],
+      })
+    })
+    const firestore = testEnv.authenticatedContext('admin-1').firestore()
+    const batch = writeBatch(firestore)
+
+    batch.set(doc(firestore, `${contestPath}/results/final`), {
       totalBallots: 1,
       computedAt: serverTimestamp(),
       publishedAt: serverTimestamp(),
@@ -217,6 +263,67 @@ describe('reglas de papeletas', () => {
     })
 
     await assertSucceeds(batch.commit())
+  })
+
+  it('solo permite leer resultados a los miembros activos después de publicarlos', async () => {
+    await seed(closedStatus)
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), `${contestPath}/results/final`), {
+        totalBallots: 1,
+        votingMode: 'ranking',
+        ranking: [],
+      })
+    })
+    const firestore = testEnv.authenticatedContext('voter-1').firestore()
+    const resultRef = doc(firestore, `${contestPath}/results/final`)
+
+    await assertFails(getDoc(resultRef))
+
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await updateDoc(doc(context.firestore(), contestPath), { status: 'results' })
+    })
+
+    await assertSucceeds(getDoc(resultRef))
+  })
+
+  it('permite al administrador retirar resultados y volver a closed atómicamente', async () => {
+    await seedPublishedResults()
+    const firestore = testEnv.authenticatedContext('admin-1').firestore()
+    const batch = writeBatch(firestore)
+
+    batch.delete(doc(firestore, `${contestPath}/results/final`))
+    batch.update(doc(firestore, contestPath), {
+      status: closedStatus,
+      updatedAt: serverTimestamp(),
+    })
+
+    await assertSucceeds(batch.commit())
+    expect((await getDoc(doc(firestore, contestPath))).data()?.status).toBe(closedStatus)
+  })
+
+  it('rechaza retirar resultados sin volver a closed en la misma escritura', async () => {
+    await seedPublishedResults()
+    const firestore = testEnv.authenticatedContext('admin-1').firestore()
+
+    await assertFails(
+      writeBatch(firestore)
+        .delete(doc(firestore, `${contestPath}/results/final`))
+        .commit(),
+    )
+  })
+
+  it('deniega a un participante retirar resultados', async () => {
+    await seedPublishedResults()
+    const firestore = testEnv.authenticatedContext('voter-1').firestore()
+    const batch = writeBatch(firestore)
+
+    batch.delete(doc(firestore, `${contestPath}/results/final`))
+    batch.update(doc(firestore, contestPath), {
+      status: closedStatus,
+      updatedAt: serverTimestamp(),
+    })
+
+    await assertFails(batch.commit())
   })
 })
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ErrorState } from '../components/common/ErrorState'
 import { LoadingState } from '../components/common/LoadingState'
 import { PageHeader } from '../components/common/PageHeader'
@@ -59,10 +60,7 @@ export function HomePage() {
 
   return (
     <>
-      <PageHeader
-        title={`¡Hola, ${displayName}!`}
-        description="Recorre las fotos y reparte tus puntos cuando se abra la votación."
-      />
+      <PageHeader title={`¡Hola, ${displayName}!`} />
 
       {currentState.status === 'loading' && <LoadingState label="Cargando el concurso..." />}
 
@@ -92,6 +90,14 @@ export function HomePage() {
                   ? contestStatusLabels[currentState.data.status]
                   : 'Edición no disponible'}
               </p>
+              {currentState.data.status === 'results' && (
+                <Link
+                  to="/results"
+                  className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-[#173f35] px-4 font-semibold text-white"
+                >
+                  Ver resultados
+                </Link>
+              )}
             </section>
 
             <ParticipantCarousel data={currentState.data} voterId={user?.uid ?? ''} />

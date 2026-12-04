@@ -56,10 +56,7 @@ export function LoginPage() {
 
     return (
       <>
-        <PageHeader
-          title="No se pudo validar el acceso"
-          description="Revisa el estado de tu cuenta."
-        />
+        <PageHeader title="No se pudo validar el acceso" />
         <div className="max-w-md space-y-4 rounded-3xl border border-[#173f35]/10 bg-white p-6 shadow-sm">
           <ErrorState
             message={
@@ -139,7 +136,7 @@ export function LoginPage() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="min-h-12 w-full rounded-xl bg-[#c94b43] px-4 py-3 font-semibold text-white hover:bg-[#a93c35] disabled:cursor-wait disabled:opacity-60"
+            className="min-h-12 w-full rounded-xl bg-[#a93c35] px-4 py-3 font-semibold text-white hover:bg-[#8e302b] disabled:cursor-wait disabled:bg-[#e2e8e4] disabled:text-[#476159]"
           >
             {isSubmitting ? 'Entrando...' : 'Entrar'}
           </button>

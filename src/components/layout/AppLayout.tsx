@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { CalendarDays, House, LogIn, LogOut, ShieldCheck } from 'lucide-react'
+import { CalendarDays, House, ShieldCheck } from 'lucide-react'
 import { useAuth } from '../../features/auth/authContext'
 import { getSignInErrorMessage } from '../../features/auth/authErrors'
 import { ErrorState } from '../common/ErrorState'
@@ -11,7 +11,8 @@ const navigation = [
 ]
 
 export function AppLayout() {
-  const { user, member, status, signOut } = useAuth()
+  const { user, member, profile, status, signOut } = useAuth()
+  const displayName = member?.displayNameSnapshot ?? profile?.name
   const navigate = useNavigate()
   const [signOutError, setSignOutError] = useState<string | null>(null)
 
@@ -29,39 +30,39 @@ export function AppLayout() {
   return (
     <div className="min-h-screen bg-[#f7f3e8] text-[#173f35]">
       <header className="border-b border-[#173f35]/10 bg-[#173f35] text-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
-          <NavLink to="/" className="text-lg font-bold tracking-tight">
-            <span aria-hidden="true">🎄 </span>Concursazo navideño
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-4">
+          <NavLink to="/" className="text-base leading-tight font-bold tracking-tight sm:text-lg">
+            Concursazo navideño
           </NavLink>
           {status === 'authenticated' && user ? (
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              {displayName && (
+                <span className="max-w-40 truncate text-sm font-medium" title={displayName}>
+                  {displayName}
+                </span>
+              )}
               {member?.role === 'admin' && (
                 <NavLink
                   to="/admin"
-                  className="rounded-full p-2 text-white/80 hover:bg-white/10 hover:text-white"
+                  className="grid size-11 shrink-0 place-items-center rounded-full text-white hover:bg-white/10"
                   aria-label="Administración"
                 >
                   <ShieldCheck size={20} aria-hidden="true" />
                 </NavLink>
               )}
-              <span className="hidden max-w-40 truncate text-sm text-white/80 sm:inline">
-                {user.email}
-              </span>
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="inline-flex min-h-10 items-center gap-2 rounded-full bg-[#c94b43] px-3 py-2 text-sm font-semibold"
+                className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-[#a93c35] px-3 py-2 text-sm font-semibold text-white"
               >
-                <LogOut size={16} aria-hidden="true" />
                 Salir
               </button>
             </div>
           ) : (
             <NavLink
               to="/login"
-              className="inline-flex items-center gap-2 rounded-full bg-[#c94b43] px-3 py-2 text-sm font-semibold"
+              className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-[#a93c35] px-3 py-2 text-sm font-semibold text-white"
             >
-              <LogIn size={16} aria-hidden="true" />
               Entrar
             </NavLink>
           )}

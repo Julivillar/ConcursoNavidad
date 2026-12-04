@@ -13,7 +13,10 @@ const members = ['juli', 'malu', 'marco', 'andrea'].map((name) => ({
 
 describe('parseAdminContestOverview', () => {
   it('requires three other participants with photos for every active voter', () => {
-    expect(parseAdminContestOverview(contest, members).readyToOpen).toBe(true)
+    const overview = parseAdminContestOverview(contest, members)
+    expect(overview.readyToOpen).toBe(true)
+    expect(overview.participants.every(({ hasVoted }) => hasVoted === null)).toBe(true)
+
     const oneWithoutPhotos = members.map((member, index) =>
       index === 0
         ? { ...member, data: { ...member.data, displayNameSnapshot: 'without-photo' } }
@@ -31,5 +34,11 @@ describe('parseAdminContestOverview', () => {
 
     expect(overview.submittedVoteCount).toBe(2)
     expect(overview.pendingVoteCount).toBe(2)
+    expect(overview.participants.find(({ userId }) => userId === 'juli')).toMatchObject({
+      displayName: 'juli',
+      hasVoted: true,
+    })
+    expect(overview.participants.find(({ userId }) => userId === 'marco')?.hasVoted).toBe(false)
+    expect(overview.participants.some(({ userId }) => userId === 'not-a-member')).toBe(false)
   })
 })

@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 import { getPublishedResults } from '../src/features/results/publishedResults'
 import { ResultsPage } from '../src/pages/ResultsPage'
@@ -43,4 +44,28 @@ it('muestra el estado previo a la publicación', async () => {
 
   expect(await screen.findByText('Sin resultados publicados.')).toBeVisible()
   expect(screen.queryByRole('table')).toBeNull()
+})
+
+it('permite recuperar la clasificación con el teclado tras un fallo de red', async () => {
+  vi.mocked(getPublishedResults)
+    .mockRejectedValueOnce(new Error('Network unavailable'))
+    .mockResolvedValueOnce({
+      totalBallots: 1,
+      ranking: [{ userId: 'a', name: 'Persona A', position: 1, points: 5, photos: [] }],
+    })
+  const user = userEvent.setup()
+  render(<ResultsPage />)
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'No se pudieron cargar los resultados.',
+  )
+  expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  await user.tab()
+  expect(screen.getByRole('button', { name: 'Reintentar' })).toHaveFocus()
+  await user.keyboard('{Enter}')
+
+  const table = await screen.findByRole('table', { name: 'Clasificación' })
+  expect(within(table).getByRole('rowheader', { name: 'Persona A' })).toBeVisible()
+  expect(within(table).getByRole('cell', { name: '5' })).toBeVisible()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })

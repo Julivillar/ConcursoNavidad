@@ -20,7 +20,7 @@ Las decisiones completadas se marcan a continuación; la implementación sigue p
 - [x] I02 Configurar Tailwind, React Router, ESLint, Prettier, Zod y Vitest/RTL.
 - [x] I03 Crear layout responsive, navegación, componentes de carga/error y rutas.
 - [x] I04 Inicializar Firebase CLI, Functions TypeScript, Firestore, Auth y Storage.
-- [ ] I05 Revisar y validar manualmente `firestore.rules`; la propietaria informa que ya las desplegó y confirmó el acceso autorizado de inicio de sesión. La revisión de los permisos de negocio sigue pendiente y no se probará con datos ficticios en producción.
+- [ ] I05 Validar manualmente los permisos de `firestore.rules` como parte de S06. Las reglas desplegadas coinciden con las locales y el acceso autorizado ya se probó. Revisión estática completada en S01.
 - [x] I06 Crear .env.example, .gitignore y scripts dev, emulators, lint, typecheck, test, test:rules, build.
 - [x] I07 Configurar CI para lint, tipos, tests y build; la propietaria confirmó que el workflow pasa tras actualizar Node.
 
@@ -99,13 +99,14 @@ El administrador agregará papeletas desde el cliente tras cerrar. Se acepta que
 
 ## Fase 7 — Revisión y despliegue (P0)
 
-- [ ] S01 Revisar reglas deny-by-default, permisos del cliente admin y secretos; la propietaria realizará las pruebas manualmente.
-- [ ] S02 Probar las siete cuentas de principio a fin, móvil, errores de red y accesibilidad.
-- [ ] S03 Revisar abuso de login, archivos temporales, costes, cuotas y alertas.
-- [ ] S04 Desplegar Rules e índices solo tras la revisión manual; no desplegar Functions ni habilitar Blaze.
-- [ ] S05 Configurar Vercel, variables públicas, rutas SPA y dominios; no depender de emuladores.
-- [ ] S06 Completar la validación manual bajo control de la propietaria; no introducir datos ficticios ni ejecutar pruebas destructivas en producción.
-- [ ] S07 Crear cuentas reales en Firebase Auth, comunicar accesos por canal privado, crear edición real y actualizar README.
+- [x] S01 Completar la revisión estática de reglas, permisos de administración y credenciales. Las reglas deniegan por defecto, limitan las papeletas por identidad y fase y protegen la publicación y retirada por rol. `firestore.rules` está versionado y `.env.local` está excluido de Git. La búsqueda de claves privadas y claves de servicio en los archivos versionados no encontró coincidencias. La validación manual corresponde a S06.
+- [x] S02 La propietaria confirma la comprobación con las siete cuentas, en móvil, con errores de red y de accesibilidad. Repetir las pruebas de cuentas si cambian las reglas de Firestore. Las pruebas locales cubren el reintento en Inicio y Resultados, incluido el acceso por teclado en Resultados.
+- [ ] S03 La app gestiona el error de demasiados intentos de inicio de sesión y Git excluye logs y archivos locales de entorno. En Firebase Console, confirmar el plan Spark y revisar lecturas y escrituras en Firestore → Uso. Comprobar si el proyecto tiene alertas de uso o cuota configuradas.
+- [x] S04 La propietaria confirma que las reglas locales coinciden con las desplegadas. El archivo de índices no define índices personalizados.
+- [ ] S05 Configuración de Vite y rutas SPA preparada en `vercel.json`. Importar el repositorio en Vercel, configurar las variables públicas de Firebase para producción y comprobar inicio de sesión y recarga directa de `/login`, `/admin` y `/results` con el dominio asignado.
+- [ ] S06 Completar la validación manual con las cuentas existentes. Confirmar que un miembro no puede leer papeletas ajenas ni administrar la edición y que la clasificación solo se puede consultar tras su publicación. No introducir datos ficticios ni ejecutar pruebas destructivas en producción.
+- [ ] S07 Las cuentas reales y la edición 2026 ya están creadas. Queda por confirmar que los accesos se hayan comunicado por canal privado.
+- [x] S08 Retocar el README para describir únicamente lo que hace la aplicación, sin información personal.
 
 **Salida:** edición de prueba exitosa, checks verdes y aplicación preparada para concurso real.
 

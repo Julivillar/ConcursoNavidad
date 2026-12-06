@@ -65,7 +65,7 @@ La propietaria realizará las pruebas manualmente más adelante. No ejecutar pru
 
 - [x] V01 Definir Ballot, VotingStrategy y schema de ranking.
 - [x] V02 Implementar validación de 5/3/1 exactos, destinos distintos y elegibles, sin autovoto.
-- [x] V03 Crear en Inicio botones explícitos 5/3/1 por participante, resumen y paso separado de confirmación; cubierto por tests de UI.
+- [x] V03 Mostrar en Inicio los botones 5/3/1 por participante y la papeleta durante toda la selección. «Votar» guarda la primera papeleta. Si ya hay un voto, el botón cambia a «Confirmar reemplazo» dentro de la página. Los tests cubren el primer envío, el reinicio de la confirmación al editar y el reemplazo.
 - [x] V04 Crear o sobrescribir la papeleta propia mientras `voting` esté abierto; cada envío sustituye el documento anterior y actualiza el progreso de forma atómica.
 - [ ] V05 Restringir lecturas: propia durante `voting`; todas solo para admin en `closed`; denegar votos ajenos a otros miembros.
 - [ ] V06 Probar voto duplicado, modificación concurrente, destinatario inválido, voto ajeno y cierre simultáneo.

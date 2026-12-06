@@ -39,9 +39,8 @@ export function ParticipantCarousel({ data, voterId }: ParticipantCarouselProps)
     number: number
   } | null>(null)
   const [selection, setSelection] = useState<RankingSelection>(() => getSelection(data))
-  const [savedSelection, setSavedSelection] = useState<RankingSelection>(() => getSelection(data))
   const [hasSubmitted, setHasSubmitted] = useState(data.ballot !== null)
-  const [isReviewing, setIsReviewing] = useState(false)
+  const [confirmReplacement, setConfirmReplacement] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [saveMessage, setSaveMessage] = useState<string | null>(null)
@@ -65,9 +64,9 @@ export function ParticipantCarousel({ data, voterId }: ParticipantCarouselProps)
     .filter((participant) => participant.userId !== voterId)
     .map((participant) => participant.userId)
   const validationErrors = validateRankingSelection(voterId, eligibleParticipantIds, selection)
-  const hasChanges = selection.some((userId, index) => userId !== savedSelection[index])
 
   function assignPoints(participantId: string, pointIndex: number) {
+    setConfirmReplacement(false)
     setSelection((current) => {
       const next: RankingSelection = [current[0], current[1], current[2]]
 
@@ -89,8 +88,13 @@ export function ParticipantCarousel({ data, voterId }: ParticipantCarouselProps)
     setSaveError(null)
   }
 
-  async function confirmBallot() {
-    if (validationErrors.length > 0) {
+  async function submitBallot() {
+    if (validationErrors.length > 0 || isSaving) {
+      return
+    }
+
+    if (hasSubmitted && !confirmReplacement) {
+      setConfirmReplacement(true)
       return
     }
 
@@ -99,12 +103,8 @@ export function ParticipantCarousel({ data, voterId }: ParticipantCarouselProps)
 
     try {
       await saveRankingBallot(voterId, eligibleParticipantIds, selection)
-      const submittedSelection: RankingSelection = [selection[0], selection[1], selection[2]]
-
-      setSavedSelection(submittedSelection)
-      setSelection(submittedSelection)
       setHasSubmitted(true)
-      setIsReviewing(false)
+      setConfirmReplacement(false)
       setSaveMessage('Papeleta guardada. Puedes cambiarla mientras la votación esté abierta.')
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'No se pudo guardar la papeleta.')
@@ -283,7 +283,7 @@ export function ParticipantCarousel({ data, voterId }: ParticipantCarouselProps)
                     type="button"
                     aria-pressed={isSelected}
                     onClick={() => assignPoints(currentParticipant.userId, index)}
-                    disabled={currentParticipant.userId === voterId}
+                    disabled={isSaving || currentParticipant.userId === voterId}
                     className={`min-h-12 rounded-xl border px-2 py-2 font-semibold disabled:bg-[#e2e8e4] disabled:text-[#476159] ${
                       isSelected
                         ? 'border-[#173f35] bg-[#173f35] text-white'
@@ -324,43 +324,14 @@ export function ParticipantCarousel({ data, voterId }: ParticipantCarouselProps)
           {saveError && <ErrorState message={saveError} />}
           {saveMessage && <p role="status">{saveMessage}</p>}
 
-          {isReviewing ? (
-            <div className="space-y-3">
-              <h3 className="text-lg font-bold">Confirma tu papeleta</h3>
-              <button
-                type="button"
-                onClick={() => setIsReviewing(false)}
-                className="min-h-11 rounded-xl border border-[#173f35]/20 px-4 py-2 font-semibold"
-              >
-                Volver a las fotos
-              </button>
-              <button
-                type="button"
-                onClick={() => void confirmBallot()}
-                disabled={isSaving}
-                className="min-h-11 rounded-xl bg-[#a93c35] px-4 py-2 font-semibold text-white disabled:bg-[#e2e8e4] disabled:text-[#476159]"
-              >
-                {isSaving
-                  ? 'Guardando...'
-                  : hasSubmitted
-                    ? 'Confirmar cambios'
-                    : 'Confirmar y enviar'}
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setIsReviewing(true)}
-              disabled={validationErrors.length > 0 || isSaving || (hasSubmitted && !hasChanges)}
-              className="min-h-11 rounded-xl bg-[#173f35] px-4 py-2 font-semibold text-white disabled:bg-[#e2e8e4] disabled:text-[#476159]"
-            >
-              {hasSubmitted
-                ? hasChanges
-                  ? 'Revisar cambios'
-                  : 'Papeleta guardada'
-                : 'Revisar papeleta'}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => void submitBallot()}
+            disabled={validationErrors.length > 0 || isSaving}
+            className="min-h-11 rounded-xl bg-[#173f35] px-4 py-2 font-semibold text-white disabled:bg-[#e2e8e4] disabled:text-[#476159]"
+          >
+            {isSaving ? 'Guardando...' : confirmReplacement ? 'Confirmar reemplazo' : 'Votar'}
+          </button>
         </>
       )}
     </section>

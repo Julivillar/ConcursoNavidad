@@ -122,7 +122,7 @@ describe('HomePage', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('assigns points while browsing and saves only after explicit confirmation', async () => {
+  it('keeps the ballot visible and saves the first vote directly', async () => {
     getVotingPageDataMock.mockResolvedValue({
       ...submissionData,
       status: 'voting',
@@ -132,18 +132,17 @@ describe('HomePage', () => {
     render(<HomePage />)
 
     await screen.findByText('Votación abierta')
+    expect(screen.getByRole('button', { name: 'Votar' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Participante siguiente' }))
     await user.click(screen.getByRole('button', { name: '5 puntos' }))
     await user.click(screen.getByRole('button', { name: 'Participante siguiente' }))
     await user.click(screen.getByRole('button', { name: '3 puntos' }))
     await user.click(screen.getByRole('button', { name: 'Participante siguiente' }))
     await user.click(screen.getByRole('button', { name: '1 punto' }))
-    await user.click(screen.getByRole('button', { name: 'Revisar papeleta' }))
-
     expect(saveRankingBallotMock).not.toHaveBeenCalled()
-    expect(screen.getByRole('heading', { name: 'Confirma tu papeleta' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Tu papeleta' })).toBeVisible()
 
-    await user.click(screen.getByRole('button', { name: 'Confirmar y enviar' }))
+    await user.click(screen.getByRole('button', { name: 'Votar' }))
 
     expect(saveRankingBallotMock).toHaveBeenCalledWith(
       'voter',
@@ -153,7 +152,7 @@ describe('HomePage', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Papeleta guardada.')
   })
 
-  it('lets a voter replace an existing ballot while voting remains open', async () => {
+  it('replaces an existing ballot only after confirmation on the page', async () => {
     getVotingPageDataMock.mockResolvedValue({
       ...submissionData,
       status: 'voting',
@@ -177,8 +176,16 @@ describe('HomePage', () => {
     await user.click(screen.getByRole('button', { name: '3 puntos' }))
     await user.click(screen.getByRole('button', { name: 'Participante siguiente' }))
     await user.click(screen.getByRole('button', { name: '5 puntos' }))
-    await user.click(screen.getByRole('button', { name: 'Revisar cambios' }))
-    await user.click(screen.getByRole('button', { name: 'Confirmar cambios' }))
+    await user.click(screen.getByRole('button', { name: 'Votar' }))
+    expect(saveRankingBallotMock).not.toHaveBeenCalled()
+    expect(screen.getByRole('region', { name: 'Tu papeleta' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Confirmar reemplazo' })).toHaveFocus()
+
+    await user.click(screen.getByRole('button', { name: '5 puntos ✓' }))
+    expect(screen.queryByRole('button', { name: 'Confirmar reemplazo' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '5 puntos' }))
+    await user.click(screen.getByRole('button', { name: 'Votar' }))
+    await user.click(screen.getByRole('button', { name: 'Confirmar reemplazo' }))
 
     expect(saveRankingBallotMock).toHaveBeenCalledWith(
       'voter',

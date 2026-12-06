@@ -142,7 +142,7 @@ Firestore: denegar por defecto, comprobar usuario activo y membresía, y permiti
 ## 8. Pantallas
 
 - `/login`: email y contraseña, error genérico, estado de carga; sin registro público.
-- `/`: estado actual y carrusel de participantes con una o dos fotos. Durante `voting`, botones separados asignan 5/3/1 puntos; una revisión y confirmación explícitas guardan o sustituyen la papeleta.
+- `/`: estado actual y carrusel de participantes con una o dos fotos. Durante `voting`, los botones de 5/3/1 actualizan la papeleta visible. «Votar» guarda la primera papeleta completa y pide confirmación antes de reemplazar una ya guardada.
 - `/gallery` y `/vote`: redirigen a Inicio; fotos y voto se presentan en una sola página.
 - `/results`: podio adaptable a empates, ranking completo y fotos ganadoras.
 - `/admin`: desde `draft`, iniciar preparativos (`submission`); después abrir votación cuando haya suficientes destinatarios con fotos, cerrarla y reabrirla antes de publicar resultados.
